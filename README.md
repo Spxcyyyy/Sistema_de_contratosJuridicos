@@ -6,7 +6,7 @@ Sistema para registrar contratos jurídicos, administrar firmantes y dar seguimi
 
 - Alta, edición y consulta de contratos: código, encargado, nomenclatura, fechas y costo.
 - Registro de firmantes dentro del contrato, con opción de marcar y desmarcar firmas recabadas.
-- Filtros por los estados existentes y por fecha en el listado de contratos.
+- Filtros por fecha y por estado del contrato: «En proceso de firmas» o «Todas las firmas recabadas».
 - Avisos de vencimiento y panel de seguimiento según el rol.
 - Notas e historial de actividad asociado a cada contrato.
 - Reportes en PDF y Excel.
@@ -50,7 +50,15 @@ git clone https://github.com/Spxcyyyy/Sistema_de_contratosJuridicos.git
 cd Sistema_de_contratosJuridicos
 ```
 
-### 2. Iniciar los servicios e instalar dependencias
+### 2. Configurar el entorno e iniciar los servicios
+
+Compose lee `.env` en la raíz del proyecto. Debe contener `DB_PASSWORD`, `DB_ROOT_PASSWORD` y `COOKIE_VALIDATION_KEY`. Para una instalación **nueva** puedes generarlo con Python 3:
+
+```sh
+python -c "import secrets; f=open('.env','x',encoding='ascii'); f.writelines(k+'='+secrets.token_hex(32)+'\n' for k in ('DB_PASSWORD','DB_ROOT_PASSWORD','COOKIE_VALIDATION_KEY')); f.close()"
+```
+
+Con un volumen existente, conserva las contraseñas actuales de MariaDB en `.env`. Cambiar las variables no modifica las cuentas ya creadas. Genera una clave de cookies exclusiva y vuelve a iniciar sesión tras cambiarla. No compartas `.env`.
 
 ```sh
 docker compose up -d
@@ -94,7 +102,7 @@ Si el puerto 8000 o 3306 está ocupado, cambia el puerto del host en `docker-com
 - La recuperación de contraseña identifica la cuenta por nombre de usuario y registra una solicitud pendiente en Usuarios para que un administrador la atienda.
 - La zona horaria configurada es `America/Mexico_City`.
 
-Las credenciales incluidas son de desarrollo. Para desplegar en otro entorno, configura credenciales propias, una clave `cookieValidationKey` exclusiva y HTTPS. El directorio público del servidor debe ser `web/`.
+Fuera de Compose, inyecta `DB_PASSWORD` y `COOKIE_VALIDATION_KEY` en el proceso PHP. Puedes indicar `DB_USER` y `DB_DSN` para otra conexión. Usa HTTPS y configura `web/` como directorio público. El puerto local de MariaDB se publica solo en loopback.
 
 ### Cambios durante el desarrollo
 
@@ -140,6 +148,9 @@ Consulta [la documentación de eliminación lógica](docs/eliminacion-logica.md)
 
 ## Documentación adicional
 
+- Reporte de errores y correcciones aplicadas: [PDF](docs/auditoria/10-reporte-errores-y-correcciones.pdf) · [Markdown](docs/auditoria/10-reporte-errores-y-correcciones.md)
+- [Correcciones de auditoría y validación](docs/auditoria/09-correcciones.md)
+- [Pruebas de regresión aisladas](tests/README.md)
 - [Permisos por rol](docs/permisos-roles.md)
 - [Seguimiento de contratos](docs/seguimiento.md)
 - [Eliminación lógica](docs/eliminacion-logica.md)

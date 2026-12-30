@@ -15,7 +15,7 @@ $this->title = 'Contrato ' . $model->codigo;
 ?>
 <div class="contrato-view">
 
-    <?= Html::a('&larr; Regresar', ListReturnUrl::url('contrato/index'), ['class' => 'btn-back']) ?>
+    <?= Html::a('&larr; Regresar', ListReturnUrl::contract($model), ['class' => 'btn-back']) ?>
 
     <div class="mb-4">
         <h1 class="m-0 contrato-titulo"><?= Html::encode($model->codigo) ?></h1>
@@ -42,10 +42,9 @@ $this->title = 'Contrato ' . $model->codigo;
                     'attribute' => 'estado',
                     'format' => 'raw',
                     'value' => function ($model) {
-                    $esFirmado = strtolower($model->estado) === 'firmado' || $model->estado === 'Todas las firmas recabadas';
-                    $clase = $esFirmado ? 'badge-estado-ok' : ($model->estado === 'Cancelado' ? 'badge-estado-inactivo' : 'badge-estado-pendiente');
-                    return '<span id="contrato-estado-badge" class="' . $clase . '">' . Html::encode($model->estado) . '</span>';
-                },
+                        $clase = $model->estado === $model::CONCLUIDO ? 'badge-estado-ok' : 'badge-estado-pendiente';
+                        return '<span id="contrato-estado-badge" class="' . $clase . '">' . Html::encode($model->estado) . '</span>';
+                    },
                 ],
                 [
                     'attribute' => 'costo',
@@ -93,11 +92,11 @@ $this->title = 'Contrato ' . $model->codigo;
                             </td>
                             <td class="accion-cell text-end">
                                 <?php if ($firma->estado === 'firmado' && AccessPolicy::allows('contrato/desmarcar-firmado')): ?>
-                                    <button type="button" class="btn btn-sm btn-outline-warning btn-estado-firma" data-url="<?= Html::encode(Url::to(['contrato/desmarcar-firmado', 'id' => $firma->id])) ?>">
+                                    <button type="button" class="btn btn-sm btn-outline-warning btn-estado-firma" data-url="<?= Html::encode(Url::to(['contrato/desmarcar-firmado', 'registro' => $firma])) ?>">
                                         Desmarcar firma
                                     </button>
                                 <?php elseif ($firma->estado !== 'firmado' && AccessPolicy::allows('contrato/marcar-firmado')): ?>
-                                    <button type="button" class="btn btn-sm btn-success btn-estado-firma" data-url="<?= Html::encode(Url::to(['contrato/marcar-firmado', 'id' => $firma->id])) ?>">
+                                    <button type="button" class="btn btn-sm btn-success btn-estado-firma" data-url="<?= Html::encode(Url::to(['contrato/marcar-firmado', 'registro' => $firma])) ?>">
                                         Marcar como firmado
                                     </button>
                                 <?php endif; ?>
@@ -121,7 +120,7 @@ $this->title = 'Contrato ' . $model->codigo;
         <?php if (AccessPolicy::allows('contrato/add-nota')): ?>
             <details class="nota-composer">
             <summary class="btn btn-outline-primary">+ Nueva nota</summary>
-            <form method="post" action="<?= Url::to(ListReturnUrl::preserve(['contrato/add-nota', 'id' => $model->id])) ?>" class="nota-composer-form">
+            <form method="post" action="<?= Html::encode(Url::to(ListReturnUrl::preserve(['contrato/add-nota', 'id' => $model->id]))) ?>" class="nota-composer-form">
                 <?= Html::hiddenInput(Yii::$app->request->csrfParam, Yii::$app->request->csrfToken) ?>
                 <label for="nota-contenido" class="form-label fw-semibold">¿Qué necesitas registrar?</label>
                 <textarea id="nota-contenido" name="contenido" class="form-control" rows="4" maxlength="50" aria-describedby="nota-ayuda" placeholder="Escribe una observación o un detalle importante del contrato…"

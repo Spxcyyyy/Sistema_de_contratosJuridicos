@@ -1,6 +1,9 @@
 services:
   php:
     image: yiisoftware/yii2-php:8.5-apache-latest
+    environment:
+      DB_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      COOKIE_VALIDATION_KEY: ${COOKIE_VALIDATION_KEY:?Configura COOKIE_VALIDATION_KEY en .env}
     volumes:
       - ~/.composer-docker/cache:/root/.composer/cache:delegated
       - ./:/app:delegated
@@ -26,12 +29,12 @@ services:
     environment:
       MYSQL_DATABASE: yii2db
       MYSQL_USER: yii2user
-      MYSQL_PASSWORD: yii2pass
-      MYSQL_ROOT_PASSWORD: rootpass
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Configura DB_PASSWORD en .env}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?Configura DB_ROOT_PASSWORD en .env}
     volumes:
       - db_data:/var/lib/mysql
     ports:
-      - "3306:3306"
+      - "127.0.0.1:3306:3306"
 
 volumes:
   db_data:

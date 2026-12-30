@@ -1,0 +1,27 @@
+services:
+  php:
+    image: yiisoftware/yii2-php:8.5-apache-latest
+    ports: ["127.0.0.1::80"]
+    environment:
+      AUDIT_DISPOSABLE: "1"
+      COOKIE_VALIDATION_KEY: ${AUDIT_KEY:?Define AUDIT_KEY}
+      DB_PASSWORD: ${AUDIT_KEY}
+    volumes:
+      - app:/app
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: mariadb:11
+    environment:
+      MYSQL_DATABASE: yii2db
+      MYSQL_USER: yii2user
+      MYSQL_PASSWORD: ${AUDIT_KEY}
+      MYSQL_RANDOM_ROOT_PASSWORD: "1"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+volumes:
+  app: {}

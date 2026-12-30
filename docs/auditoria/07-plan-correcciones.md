@@ -1,0 +1,9 @@
+# Orden de corrección y aceptación
+
+1. **Integridad de firmantes (AUD-01).** Detectar que la versión del conjunto cambió desde la apertura del formulario; preservar cambios ajenos o pedir resolución explícita. La versión debe cubrir altas/bajas de hijos, no solo modificaciones de la fila del contrato. Verificar ambas sesiones, la base y el historial.
+2. **Continuidad administrativa (AUD-02).** Aplicar la regla del último administrador activo a cambios de rol, desactivaciones y bajas; considerar dos cambios simultáneos. Debe quedar al menos un administrador efectivo o rechazarse la operación completa.
+3. **Reportes (AUD-03).** Definir límites operativos de filas y columnas; validar antes de materializar todos los registros. Para exportaciones grandes, evaluar generación incremental o por lotes según el formato. Validar contenido, memoria y mensaje para el usuario.
+4. **Dependencias y configuración.** Actualizar desde una copia, ejecutar `composer audit --locked` y las pruebas de acceso/exportación. Separar la clave de cookies y credenciales del código desplegado; clasificar respaldo e instantánea HTML con el responsable del repositorio.
+5. **Consecutivos y validaciones (AUD-04 a 06).** Asignar el consecutivo al confirmar el alta, con unicidad y reintento acotado. Validar fecha documental y acordar catálogo, montos y compatibilidad con expedientes anteriores.
+6. **Detalle y consultas (AUD-07 y 08).** Evitar que una pestaña reemplace la selección de otra. Reutilizar referencias ya cargadas para generar enlaces. Verificar que recargar la primera pestaña conserva su firma y que la cantidad de consultas no crece una por firmante.
+7. **Regresión.** Incorporar los dos programas entregados al proceso de validación; acordar con el área jurídica quién necesita consultar el historial posterior a la baja. Ajustar PHPStan a las propiedades y clases reales antes de tratar sus diagnósticos como bloqueantes.

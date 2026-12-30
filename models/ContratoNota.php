@@ -5,6 +5,12 @@ namespace app\models;
 use Yii;
 use yii\behaviors\TimestampBehavior;
 
+/**
+ * @property int $id
+ * @property int $contrato_id
+ * @property int $user_id
+ * @property string $contenido
+ */
 class ContratoNota extends SoftDeleteRecord
 {
     public function transactions()
@@ -24,9 +30,9 @@ class ContratoNota extends SoftDeleteRecord
     public function rules()
     {
         return [
-            [['contrato_id', 'user_id', 'contenido'], 'required'],
-            [['contrato_id', 'user_id', 'created_at'], 'integer'],
-            [['contenido'], 'string', 'max' => 50],
+        [['contrato_id', 'user_id', 'contenido'], 'required'],
+        [['contrato_id', 'user_id', 'created_at'], 'integer'],
+        [['contenido'], 'string', 'max' => 50],
         ];
     }
 
@@ -39,8 +45,8 @@ class ContratoNota extends SoftDeleteRecord
                 'campos' => ['contenido'],
             ],
             [
-                'class' => TimestampBehavior::class,
-                'updatedAtAttribute' => false,
+            'class' => TimestampBehavior::class,
+            'updatedAtAttribute' => false,
             ],
         ];
     }

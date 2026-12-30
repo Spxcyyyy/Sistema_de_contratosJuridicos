@@ -15,8 +15,8 @@ use Yii;
  */
 class PasswordResetRequest extends SoftDeleteRecord
 {
-    const STATUS_PENDING = 0;
-    const STATUS_RESOLVED = 1;
+    public const STATUS_PENDING = 0;
+    public const STATUS_RESOLVED = 1;
 
     public static function visibilityParents(): array
     {

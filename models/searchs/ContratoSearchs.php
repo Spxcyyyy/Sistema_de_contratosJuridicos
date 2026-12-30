@@ -2,25 +2,12 @@
 
 namespace app\models\searchs;
 
-use Yii;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Contrato;
 
 class ContratoSearchs extends Contrato
 {
-    public static function estadosDisponibles(): array
-    {
-        $estados = Contrato::find()
-            ->select('estado')
-            ->distinct()
-            ->andWhere(['<>', 'estado', ''])
-            ->orderBy(['estado' => SORT_ASC])
-            ->column();
-
-        return array_combine($estados, $estados);
-    }
-
     public $grupo;
     public $fecha_documento_desde;
     public $fecha_documento_hasta;
@@ -34,7 +21,7 @@ class ContratoSearchs extends Contrato
             [['grupo'], 'in', 'range' => ['proceso', 'concluidos', 'vencidos', 'proximos', 'firmas']],
             [['id'], 'integer'],
             [['fecha_documento', 'fecha_vencimiento'], 'date', 'format' => 'php:Y-m-d'],
-            [['estado'], 'in', 'range' => array_keys(self::estadosDisponibles())],
+            [['estado'], 'in', 'range' => self::ESTADOS, 'strict' => true],
             [['codigo', 'encargado', 'nomenclatura', 'estado', 'fecha_documento'], 'safe'],
             [['fecha_documento_desde', 'fecha_documento_hasta', 'created_at_desde', 'created_at_hasta'], 'safe'],
             [['costo'], 'number'],
@@ -99,5 +86,4 @@ class ContratoSearchs extends Contrato
     {
         return Model::scenarios();
     }
-
 }

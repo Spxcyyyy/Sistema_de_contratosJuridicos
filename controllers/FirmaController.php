@@ -54,38 +54,33 @@ class FirmaController extends Controller
     {
         $firma = $this->findModel(Yii::$app->request->post('id'));
         $listado = $this->request->post(ListReturnUrl::PARAM);
-        $this->guardarSeleccion($firma, is_string($listado) ? $listado : '');
-        return $this->redirect(['view']);
+        return $this->abrirDetalle($firma, is_string($listado) ? $listado : '');
     }
 
     /**
      * Muestra el detalle seleccionado. Los enlaces antiguos se redirigen a la URL sin ID.
      */
-    public function actionView($id = null)
+    public function actionView($id = null, $vista = null)
     {
         if ($id !== null) {
-            $this->guardarSeleccion($this->findModel($id));
-            return $this->redirect(['view']);
+            return $this->abrirDetalle($this->findModel($id));
         }
 
-        $seleccion = Yii::$app->session->get('firmaDetalleSeleccionada');
-        if (!is_array($seleccion) || ($seleccion['usuario'] ?? null) !== (int) Yii::$app->user->id) {
+        $seleccion = ListReturnUrl::signatureSelection($vista);
+        if ($seleccion === null) {
             throw new NotFoundHttpException('Selecciona una firma desde el listado.');
         }
 
         return $this->render('view', [
             'model' => $this->findModel($seleccion['firma'] ?? null),
+            'vista' => $vista,
             'listado' => $seleccion['listado'] ?? '',
         ]);
     }
 
-    private function guardarSeleccion(Firma $firma, string $listado = ''): void
+    private function abrirDetalle(Firma $firma, string $listado = ''): \yii\web\Response
     {
-        Yii::$app->session->set('firmaDetalleSeleccionada', [
-            'usuario' => (int) Yii::$app->user->id,
-            'firma' => $firma->id,
-            'listado' => $listado,
-        ]);
+        return $this->redirect(['view', 'vista' => ListReturnUrl::rememberSignature($firma, $listado)]);
     }
 
     /**

@@ -28,3 +28,8 @@ firmantes se realizan en el formulario del contrato.
 VerbFilter conserva POST obligatorio para seleccionar firmas, eliminar, marcar o desmarcar firmas, agregar
 notas y cerrar sesión. Los roles desconocidos, usuarios inactivos y eliminados
 no obtienen acceso a las acciones protegidas.
+
+El detalle utiliza una referencia temporal `?vista=…` por selección y conserva
+las 50 más recientes de la sesión. Una referencia caducada requiere seleccionar
+la firma de nuevo. El sistema bloquea la baja, la desactivación y el cambio de
+rol del último administrador activo.

@@ -17,7 +17,7 @@ $tarjetas = [
     <div class="seguimiento-heading">
         <div><span class="seguimiento-eyebrow">CONTROL DE CONTRATOS</span><h1>Tu resumen de hoy</h1><p class="text-muted mb-0"><?= Html::encode(Yii::$app->formatter->asDate(time(), 'long')) ?> · Pendientes y vencimientos.</p></div>
         <?php if (AccessPolicy::allows('contrato/create')): ?>
-            <?= Html::a('+ Nuevo contrato', ['/contrato/create'], ['class' => 'btn btn-success']) ?>
+            <?= Html::a('+ Nuevo contrato', ['/contrato/create', 'origen' => 'panel'], ['class' => 'btn btn-success']) ?>
         <?php endif; ?>
     </div>
     <div class="dashboard-stats">
@@ -34,7 +34,7 @@ $tarjetas = [
                 <?php if (!$contratos): ?><p class="seguimiento-empty">No hay contratos en este grupo.</p><?php endif; ?>
                 <?php foreach ($contratos as $contrato): ?>
                     <?php $aviso = $contrato->avisoVencimiento; ?>
-                    <a class="deadline-item" href="<?= \yii\helpers\Url::to(['/contrato/view', 'id' => $contrato->id]) ?>">
+                    <a class="deadline-item" href="<?= Html::encode(\yii\helpers\Url::to(['/contrato/view', 'registro' => $contrato, 'origen' => 'panel'])) ?>">
                         <div><strong><?= Html::encode($contrato->codigo) ?></strong><span><?= Html::encode($contrato->nomenclatura) ?></span><small><?= Html::encode($contrato->encargado) ?></small></div>
                         <div class="deadline-date"><span class="badge text-bg-<?= $aviso['clase'] ?>"><?= Html::encode($aviso['texto']) ?></span><small><?= Html::encode(Yii::$app->formatter->asDate($contrato->fecha_vencimiento)) ?></small></div>
                     </a>
@@ -42,5 +42,5 @@ $tarjetas = [
             </section>
         <?php endforeach; ?>
     </div>
-    <p class="text-muted small mt-3">Los avisos se actualizan al abrir el panel. Los contratos concluidos o cancelados no generan alertas.</p>
+    <p class="text-muted small mt-3">Los avisos se actualizan al abrir el panel. Solo los contratos en proceso de firmas generan alertas.</p>
 </div>

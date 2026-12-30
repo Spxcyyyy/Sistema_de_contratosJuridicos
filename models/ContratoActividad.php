@@ -2,7 +2,17 @@
 
 namespace app\models;
 
-
+/**
+ * @property int|null $contrato_id
+ * @property string $codigo
+ * @property int|null $actor_id
+ * @property string $actor_nombre
+ * @property string $entidad
+ * @property int $entidad_id
+ * @property string $accion
+ * @property string $cambios
+ * @property int $created_at
+ */
 class ContratoActividad extends SoftDeleteRecord
 {
     public static function visibilityParents(): array

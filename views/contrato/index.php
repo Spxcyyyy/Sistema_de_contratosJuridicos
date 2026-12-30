@@ -18,7 +18,7 @@ if (AccessPolicy::allows('contrato/reporte')) {
 $this->title = 'Contratos';
 $this->params['breadcrumbs'][] = $this->title;
 $iconoEliminar = (new ActionColumn(['template' => '']))->icons['trash'];
-$listado = Yii::$app->request->getQueryString();
+$reporte = ListReturnUrl::fromList(['reporte']);
 ?>
 <div class="contrato-index">
 
@@ -27,10 +27,10 @@ $listado = Yii::$app->request->getQueryString();
         <div class="d-flex flex-wrap gap-2">
             <?= Html::a('Limpiar filtros', ['index'], ['class' => 'btn btn-outline-secondary']) ?>
             <?php if (AccessPolicy::allows('contrato/reporte')): ?>
-                <?= Html::a('Generar reporte', ['reporte'], ['class' => 'btn btn-outline-primary']) ?>
+                <?= Html::a('Generar reporte', $reporte, ['class' => 'btn btn-outline-primary']) ?>
             <?php endif; ?>
             <?php if (AccessPolicy::allows('contrato/create')): ?>
-                <?= Html::a('+ Nuevo contrato', ['create'], ['class' => 'btn btn-success px-4']) ?>
+                <?= Html::a('+ Nuevo contrato', ListReturnUrl::fromList(['create']), ['class' => 'btn btn-success px-4']) ?>
             <?php endif; ?>
         </div>
     </div>
@@ -38,7 +38,7 @@ $listado = Yii::$app->request->getQueryString();
     <?php if (AccessPolicy::allows('contrato/reporte')): ?>
     <div id="seleccion-reportes" data-storage-key="contratos-reporte-<?= (int) Yii::$app->user->id ?>" class="d-flex flex-wrap align-items-center gap-3 p-3 mb-3 border rounded bg-white">
         <span id="seleccion-contador" role="status" aria-live="polite">0 contratos seleccionados</span>
-        <?= Html::beginForm(['reporte'], 'post', ['id' => 'reporte-seleccion-form', 'class' => 'm-0']) ?>
+        <?= Html::beginForm($reporte, 'post', ['id' => 'reporte-seleccion-form', 'class' => 'm-0']) ?>
             <?= Html::hiddenInput('alcance', 'seleccion') ?>
             <?= Html::hiddenInput('paso', 'preparar') ?>
             <?= Html::hiddenInput('ids_json', '[]', ['id' => 'reporte-seleccion-ids']) ?>
@@ -116,20 +116,13 @@ $listado = Yii::$app->request->getQueryString();
                     'filter' => Html::activeDropDownList($searchModel, 'estado', \app\models\searchs\ContratoSearchs::estadosDisponibles(), ['prompt' => 'Todos', 'class' => 'form-select', 'aria-label' => 'Filtrar por estado']),
                     'format' => 'raw',
                     'value' => function ($model) {
-                        $esFirmado = in_array($model->estado, \app\models\Contrato::ESTADOS_CONCLUIDOS, true);
-                        $clase = $esFirmado ? 'badge-estado-ok' : ($model->estado === 'Cancelado' ? 'badge-estado-inactivo' : 'badge-estado-pendiente');
+                        $clase = $model->estado === $model::CONCLUIDO ? 'badge-estado-ok' : 'badge-estado-pendiente';
                         return '<span class="' . $clase . '">' . Html::encode($model->estado) . '</span>';
                     },
                 ],
                 [
                     'class' => ActionColumn::className(),
-                    'urlCreator' => static function ($action, $model) use ($listado) {
-                        $route = [$action, 'id' => $model->id];
-                        if ($listado !== '' && in_array($action, ['view', 'update'], true)) {
-                            $route[ListReturnUrl::PARAM] = $listado;
-                        }
-                        return Url::to($route);
-                    },
+                    'urlCreator' => static fn($action, $model) => Url::to(ListReturnUrl::fromList([$action, 'registro' => $model])),
                     'visibleButtons' => [
                         'view' => AccessPolicy::allows('contrato/view'),
                         'update' => AccessPolicy::allows('contrato/update'),

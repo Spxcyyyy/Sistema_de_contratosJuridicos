@@ -13,7 +13,10 @@ use yii\behaviors\TimestampBehavior;
  * @property string $nombre
  * @property int $created_at
  *
- * @property Contratos $contrato
+ * @property Contrato|null $contrato
+ * @property string $estado
+ * @property string $referencia_publica
+ * @property int|null $fecha_firma
  */
 class Firma extends SoftDeleteRecord
 {

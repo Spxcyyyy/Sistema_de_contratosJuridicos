@@ -2,16 +2,18 @@
 use yii\helpers\Html;
 use yii\bootstrap5\ActiveForm;
 use app\models\ReporteContratoForm;
+use app\components\ListReturnUrl;
 
 $this->title = 'Generar reporte';
 $this->registerCssFile('@web/css/contrato.css');
 $porSeleccion = $reporte->alcance === 'seleccion';
+$volver = ListReturnUrl::url('contrato/index');
 ?>
 <div class="contrato-reporte">
-    <?= Html::a('&larr; Regresar a contratos', ['index'], ['class' => 'btn-back']) ?>
+    <?= Html::a('&larr; Regresar a contratos', $volver, ['class' => 'btn-back']) ?>
     <h1 class="contrato-titulo mb-4">Generar reporte</h1>
     <div class="form-card">
-        <?php $form = ActiveForm::begin(['method' => 'post', 'action' => ['reporte']]); ?>
+        <?php $form = ActiveForm::begin(['method' => 'post', 'action' => ListReturnUrl::preserve(['reporte'])]); ?>
         <?= Html::errorSummary($reporte, ['class' => 'alert alert-danger', 'role' => 'alert']) ?>
         <?= Html::hiddenInput('alcance', is_string($reporte->alcance) ? $reporte->alcance : '') ?>
         <?= Html::hiddenInput('ids_json', is_string($reporte->ids_json) ? $reporte->ids_json : '') ?>
@@ -28,14 +30,14 @@ $porSeleccion = $reporte->alcance === 'seleccion';
                     </div>
                 </details>
             <?php endif; ?>
-            <?= Html::a('Cambiar selección', ['index'], ['class' => 'btn btn-sm btn-outline-gris']) ?>
+            <?= Html::a('Cambiar selección', $volver, ['class' => 'btn btn-sm btn-outline-gris']) ?>
         <?php else: ?>
             <h2 class="form-card-title">Rango de fechas (documento)</h2>
             <div class="row g-3 mb-3">
                 <div class="col-md-6"><label for="reporte-desde" class="form-label">Desde</label><?= Html::input('date', 'desde', is_string($reporte->desde) ? $reporte->desde : '', ['id' => 'reporte-desde', 'class' => 'form-control']) ?></div>
                 <div class="col-md-6"><label for="reporte-hasta" class="form-label">Hasta</label><?= Html::input('date', 'hasta', is_string($reporte->hasta) ? $reporte->hasta : '', ['id' => 'reporte-hasta', 'class' => 'form-control']) ?></div>
             </div>
-            <p class="text-muted small">Deja las fechas vacías para incluir todos los contratos. Para elegir contratos específicos, selecciónalos desde el listado y pulsa «Reporte de seleccionados».</p>
+            <p class="text-muted small">Sin fechas se incluyen todos los contratos. PDF: hasta 500 contratos. Excel: hasta 10 000 contratos y 20 000 celdas de datos. Para reportes mayores, divide el rango de fechas.</p>
         <?php endif; ?>
         <hr>
         <h2 class="form-card-title">Columnas a incluir</h2>
@@ -53,7 +55,7 @@ $porSeleccion = $reporte->alcance === 'seleccion';
             <?= Html::dropDownList('formato', is_string($reporte->formato) ? $reporte->formato : '', ['pdf' => 'PDF', 'xlsx' => 'Excel (.xlsx)'], ['id' => 'reporte-formato', 'class' => 'form-select', 'required' => true]) ?>
         </div>
         <div class="form-actions">
-            <?= Html::a('Cancelar', ['index'], ['class' => 'btn btn-link text-secondary']) ?>
+            <?= Html::a('Cancelar', $volver, ['class' => 'btn btn-link text-secondary']) ?>
             <?= Html::submitButton('Descargar reporte', ['class' => 'btn btn-primary px-4']) ?>
         </div>
         <?php ActiveForm::end(); ?>

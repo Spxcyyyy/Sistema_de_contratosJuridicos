@@ -15,7 +15,8 @@ $firmas = $firmas ?? ($model->firmas ?: [new \app\models\Firma()]);
 
         <div class="row g-3">
             <div class="col-md-4">
-                <?= $form->field($model, 'codigo')->textInput(['readonly' => true]) ?>
+                <?= $form->field($model, 'codigo')->textInput(['readonly' => true])
+                    ->hint($model->isNewRecord ? 'Código provisional. Se confirma al guardar.' : false) ?>
             </div>
             <div class="col-md-4">
                 <?= $form->field($model, 'encargado')->textInput([
@@ -33,12 +34,7 @@ $firmas = $firmas ?? ($model->firmas ?: [new \app\models\Firma()]);
                 <?= $form->field($model, 'fecha_vencimiento')->input('date')->hint('Opcional. Verás avisos desde 7 días antes y mientras esté vencido.') ?>
             </div>
             <div class="col-md-4">
-                <?= $form->field($model, 'estado')->dropDownList([
-                    'En proceso de firmas' => 'En proceso de firmas',
-                    'Firmado' => 'Firmado',
-                    'Todas las firmas recabadas' => 'Todas las firmas recabadas',
-                    'Cancelado' => 'Cancelado',
-                ]) ?>
+                <?= $form->field($model, 'estado')->dropDownList($model::estadosDisponibles()) ?>
             </div>
             <div class="col-md-4">
                 <?= $form->field($model, 'costo')->input('number', ['step' => '0.01']) ?>
@@ -66,6 +62,7 @@ $firmas = $firmas ?? ($model->firmas ?: [new \app\models\Firma()]);
                         'data-letters-only' => 'true',
                         'class' => 'form-control' . ($firma->hasErrors('nombre') ? ' is-invalid' : ''),
                         'placeholder' => 'Nombre del firmante',
+                        'aria-label' => 'Nombre del firmante',
                         'title' => 'Solo letras y espacios, máximo 50 caracteres',
                         'aria-invalid' => $firma->hasErrors('nombre') ? 'true' : 'false',
                         'aria-describedby' => $firma->hasErrors('nombre') ? "firma-{$i}-error" : null,
@@ -79,7 +76,10 @@ $firmas = $firmas ?? ($model->firmas ?: [new \app\models\Firma()]);
     </div>
 
     <div class="form-actions">
-        <?= Html::a('Cancelar', ListReturnUrl::url('contrato/index'), ['class' => 'btn btn-link text-secondary']) ?>
+        <?php if (!$model->isNewRecord): ?>
+            <?= Html::hiddenInput('version_edicion', $model->versionEdicion()) ?>
+        <?php endif; ?>
+        <?= Html::a('Cancelar', ListReturnUrl::contract($model), ['class' => 'btn btn-link text-secondary']) ?>
         <?= Html::submitButton('Guardar contrato', ['class' => 'btn btn-primary px-4']) ?>
     </div>
 
@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', function () {
         row.className = 'firma-row';
         row.innerHTML = `
             <span class="firma-numero"></span>
-            <input type="text" maxlength="50" data-letters-only="true" name="Firma[${index}][nombre]" class="form-control" placeholder="Nombre del firmante" title="Solo letras y espacios, máximo 50 caracteres">
+            <input type="text" maxlength="50" data-letters-only="true" name="Firma[${index}][nombre]" class="form-control" aria-label="Nombre del firmante" placeholder="Nombre del firmante" title="Solo letras y espacios, máximo 50 caracteres">
             <button type="button" class="btn-remove-firma" title="Quitar firmante">&times;</button>
         `;
         container.appendChild(row);

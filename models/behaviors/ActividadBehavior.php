@@ -25,6 +25,7 @@ class ActividadBehavior extends Behavior
 
     public function registrar($event)
     {
+        /** @var Contrato|\app\models\Firma|\app\models\ContratoNota $model */
         $model = $this->owner;
         $crear = $event->name === ActiveRecord::EVENT_AFTER_INSERT;
         $eliminar = $event->name === ActiveRecord::EVENT_BEFORE_DELETE;
@@ -51,12 +52,12 @@ class ActividadBehavior extends Behavior
         $actividad = new ContratoActividad();
         $actividad->contrato_id = $contrato->id;
         $actividad->codigo = $contrato->codigo;
-        $actividad->actor_id = $identity?->id;
-        $actividad->actor_nombre = $identity?->username ?? 'Sistema';
+        $actividad->actor_id = $identity?->getId();
+        $actividad->actor_nombre = $identity instanceof \app\models\User ? $identity->username : 'Sistema';
         $actividad->entidad = $this->entidad;
         $actividad->entidad_id = $model->id;
         $actividad->accion = $crear ? 'creado' : ($eliminar ? 'eliminado' : 'actualizado');
-        if (!$crear && !$eliminar && $this->entidad === 'firma' && isset($cambios['estado'])) {
+        if (!$crear && !$eliminar && $model instanceof \app\models\Firma && isset($cambios['estado'])) {
             $actividad->accion = $model->estado === 'firmado' ? 'firmado' : 'desmarcado';
         }
         $actividad->cambios = json_encode($cambios, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);

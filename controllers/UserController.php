@@ -54,7 +54,7 @@ class UserController extends Controller
             $model->generateAuthKey();
             if ($model->save()) {
                 Yii::$app->session->setFlash('success', 'Usuario creado correctamente.');
-                return $this->redirect(['view', 'id' => $model->id]);
+                return $this->redirect(ListReturnUrl::preserve(['view', 'id' => $model->id]));
             }
         }
 
@@ -87,13 +87,17 @@ class UserController extends Controller
 
         if ((string) $model->id === (string) Yii::$app->user->id) {
             Yii::$app->session->setFlash('error', 'No puedes eliminar tu propia cuenta.');
-            return $this->redirect(['index']);
+            return $this->redirect(ListReturnUrl::url('user/index'));
         }
 
         if ($model->delete() === false) {
+            if ($model->hasErrors('role')) {
+                Yii::$app->session->setFlash('error', $model->getFirstError('role'));
+                return $this->redirect(ListReturnUrl::url('user/index'));
+            }
             throw new \yii\web\ServerErrorHttpException('No se pudo eliminar el usuario.');
         }
-        return $this->redirect(['index']);
+        return $this->redirect(ListReturnUrl::url('user/index'));
     }
 
 
@@ -113,7 +117,7 @@ class UserController extends Controller
                 if ($user->save() && (!$request || $request->markResolved(Yii::$app->user->id))) {
                     $transaction->commit();
                     Yii::$app->session->setFlash('success', 'Contraseña restablecida. Comunícasela al usuario.');
-                    return $this->redirect(['index']);
+                    return $this->redirect(ListReturnUrl::url('user/index'));
                 }
                 $transaction->rollBack();
                 $model->addError('newPassword', 'No se pudo guardar el cambio: revisa los datos del usuario y su solicitud.');

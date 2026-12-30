@@ -1,9 +1,11 @@
 <?php
 use yii\bootstrap5\ActiveForm;
 use yii\helpers\Html;
+use app\components\ListReturnUrl;
 
 $this->title = 'Restablecer contraseña';
 ?>
+<?= Html::a('&larr; Regresar', ListReturnUrl::url('user/index'), ['class' => 'btn-back']) ?>
 <h2>Restablecer contraseña de <?= Html::encode($user->username) ?></h2>
 
 <?php $form = ActiveForm::begin() ?>

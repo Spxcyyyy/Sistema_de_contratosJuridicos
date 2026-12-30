@@ -11,11 +11,9 @@ use yii\web\Controller;
 use yii\web\NotFoundHttpException;
 use yii\filters\VerbFilter;
 use yii\web\Response;
-use Dompdf\Dompdf;
-use Dompdf\Options;
+use app\components\ContratoPdf;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
-use yii\helpers\Html;
 
 /**
  * ContratoController implements the CRUD actions for Contrato model.
@@ -66,27 +64,49 @@ class ContratoController extends Controller
     public function actionCreate()
     {
         $model = new Contrato();
-        $model->codigo = Contrato::generarCodigo();
         $firmas = [new Firma()];
         if ($model->load(Yii::$app->request->post())) {
             $firmas = $this->cargarFirmas($model);
-            if ($guardado = $this->guardarContrato($model, $firmas)) {
-                return $this->redirect(['view', 'id' => $guardado->id]);
+            // La restricción UNIQUE decide si dos altas concurrentes toman el mismo número.
+            for ($intento = 0; $intento < 3; $intento++) {
+                $model->codigo = Contrato::generarCodigo();
+                if ($guardado = $this->guardarContrato($model, $firmas)) {
+                    return $this->redirect(ListReturnUrl::preserve(['view', 'id' => $guardado->id]));
+                }
+                if (!$model->hasErrors('codigo') || count($model->getErrors()) > 1) {
+                    break;
+                }
             }
+        } else {
+            $model->codigo = Contrato::generarCodigo();
         }
         return $this->render('create', ['model' => $model, 'firmas' => $firmas]);
     }
 
     public function actionUpdate($id)
     {
+        if ($this->request->isPost) {
+            return Yii::$app->db->transaction(function () use ($id) {
+
+                Contrato::bloquear((int) $id);
+                $model = $this->findModel($id);
+                if ($this->request->post('version_edicion') !== $model->versionEdicion()) {
+                    Yii::$app->session->setFlash('error', 'No se guardaron tus cambios. El contrato o sus firmantes cambiaron o el formulario llegó incompleto. Revisa la versión actual antes de editar de nuevo.');
+                    return $this->redirect(ListReturnUrl::preserve(['update', 'id' => $id]));
+                }
+                if (!$model->load($this->request->post())) {
+                    throw new \yii\web\BadRequestHttpException('Faltan los datos del contrato.');
+                }
+                $model->codigo = $model->getOldAttribute('codigo');
+                $firmas = $this->cargarFirmas($model);
+                if ($guardado = $this->guardarContrato($model, $firmas)) {
+                    return $this->redirect(ListReturnUrl::preserve(['view', 'id' => $guardado->id]));
+                }
+                return $this->render('update', ['model' => $model, 'firmas' => $firmas]);
+            });
+        }
         $model = $this->findModel($id);
         $firmas = $model->firmas ?: [new Firma()];
-        if ($model->load(Yii::$app->request->post())) {
-            $firmas = $this->cargarFirmas($model);
-            if ($guardado = $this->guardarContrato($model, $firmas)) {
-                return $this->redirect(ListReturnUrl::preserve(['view', 'id' => $guardado->id]));
-            }
-        }
         return $this->render('update', ['model' => $model, 'firmas' => $firmas]);
     }
 
@@ -155,6 +175,14 @@ class ContratoController extends Controller
             return $guardado;
         } catch (\Throwable $e) {
             $transaction->rollBack();
+            if (
+                $model->isNewRecord && $e instanceof \yii\db\IntegrityException
+                && ($e->errorInfo[1] ?? null) === 1062
+                && Contrato::find()->withDeleted()->where(['codigo' => $model->codigo])->exists()
+            ) {
+                $model->addError('codigo', 'El consecutivo cambió. Intenta guardar de nuevo.');
+                return null;
+            }
             Yii::error($e, __METHOD__);
             Yii::$app->session->setFlash('error', 'No se pudo guardar el contrato con sus firmas. Revisa los datos e inténtalo de nuevo.');
             return null;
@@ -194,11 +222,14 @@ class ContratoController extends Controller
 
     public function actionDelete($id)
     {
-        if ($this->findModel($id)->delete() === false) {
-            throw new \yii\web\ServerErrorHttpException('No se pudo eliminar el registro.');
-        }
+        Yii::$app->db->transaction(function () use ($id) {
 
-        return $this->redirect(['index']);
+            Contrato::bloquear((int) $id);
+            if ($this->findModel($id)->delete() === false) {
+                throw new \yii\web\ServerErrorHttpException('No se pudo eliminar el registro.');
+            }
+        });
+        return $this->redirect(ListReturnUrl::url('contrato/index'));
     }
 
     /**
@@ -236,7 +267,7 @@ class ContratoController extends Controller
         );
     }
 
-    private $columnasDisponibles = \app\models\ReporteContratoForm::COLUMNAS;
+    private const COLUMNAS = \app\models\ReporteContratoForm::COLUMNAS;
 
     public function actionReporte()
     {
@@ -247,8 +278,14 @@ class ContratoController extends Controller
                 $reporte->columnas = [];
             }
             if ($reporte->validate() && Yii::$app->request->post('paso') !== 'preparar') {
-                $contratos = $reporte->crearConsulta()->all();
-                if ($reporte->alcance === 'seleccion' && count($contratos) !== count($reporte->ids)) {
+                $consulta = $reporte->crearConsulta();
+                $limite = $reporte->limiteFilas();
+                // Acotar también la consulta por si cambió el conjunto después del conteo.
+                $excede = (int) $consulta->count() > $limite;
+                $contratos = $excede ? [] : $consulta->limit($limite + 1)->all();
+                if ($excede || count($contratos) > $limite) {
+                    $reporte->addError('ids_json', "El reporte supera el límite de {$limite} contratos para este formato y columnas. Reduce el rango de fechas, selecciona menos columnas o divide el reporte.");
+                } elseif ($reporte->alcance === 'seleccion' && count($contratos) !== count($reporte->getIds())) {
                     $reporte->addError('ids_json', 'La selección cambió mientras se generaba el reporte. Revisa los contratos seleccionados.');
                 } elseif (!$contratos) {
                     $reporte->addError('ids_json', 'No hay contratos que coincidan con el reporte.');
@@ -261,7 +298,7 @@ class ContratoController extends Controller
             }
         }
         $seleccionados = $reporte->alcance === 'seleccion' && !$reporte->hasErrors('ids_json')
-            ? Contrato::find()->select(['id', 'codigo'])->where(['id' => $reporte->ids])->orderBy(['codigo' => SORT_ASC])->asArray()->all() : [];
+            ? Contrato::find()->select(['id', 'codigo'])->where(['id' => $reporte->getIds()])->orderBy(['codigo' => SORT_ASC])->asArray()->all() : [];
         return $this->render('reporte', ['reporte' => $reporte, 'seleccionados' => $seleccionados]);
     }
 
@@ -282,35 +319,14 @@ class ContratoController extends Controller
 
     private function generarPdf($contratos, $columnas)
     {
-        $options = new Options();
-        $options->set('isRemoteEnabled', true);
-        $dompdf = new Dompdf($options);
-
-        $html = '<h2 style="color:#6B1E3C;">Reporte de contratos</h2>';
-        $html .= '<table border="1" cellpadding="6" cellspacing="0" style="width:100%; border-collapse: collapse; font-size: 11px;">';
-        $html .= '<thead><tr style="background:#6B1E3C; color:#fff;">';
-        foreach ($columnas as $col) {
-            $html .= '<th>' . Html::encode($this->columnasDisponibles[$col] ?? $col) . '</th>';
-        }
-        $html .= '</tr></thead><tbody>';
-
+        $pdf = new ContratoPdf(array_map(fn($col) => self::COLUMNAS[$col], $columnas));
         foreach ($contratos as $contrato) {
-            $html .= '<tr>';
-            foreach ($columnas as $col) {
-                $html .= '<td>' . Html::encode($this->formatearValor($contrato, $col)) . '</td>';
-            }
-            $html .= '</tr>';
+            $pdf->fila(array_map(fn($col) => $this->formatearValor($contrato, $col), $columnas));
         }
-        $html .= '</tbody></table>';
-
-        $dompdf->loadHtml($html);
-        $dompdf->setPaper('letter', 'landscape');
-        $dompdf->render();
-
         Yii::$app->response->format = Response::FORMAT_RAW;
         Yii::$app->response->headers->set('Content-Type', 'application/pdf');
         Yii::$app->response->headers->set('Content-Disposition', 'attachment; filename="contratos_' . date('Y-m-d') . '.pdf"');
-        return $dompdf->output();
+        return $pdf->contenido();
     }
 
     private function generarExcel($contratos, $columnas)
@@ -320,7 +336,7 @@ class ContratoController extends Controller
 
         $col = 1;
         foreach ($columnas as $key) {
-            $sheet->setCellValueExplicit([$col, 1], $this->columnasDisponibles[$key], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
+            $sheet->setCellValueExplicit([$col, 1], self::COLUMNAS[$key], \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING);
             $col++;
         }
 
@@ -347,51 +363,44 @@ class ContratoController extends Controller
 
     public function actionMarcarFirmado($id)
     {
-        Yii::$app->response->format = \yii\web\Response::FORMAT_JSON;
-
-        $firma = \app\models\Firma::findOne($id);
-
-        if (!$firma) {
-            return ['success' => false, 'message' => 'Firma no encontrada.'];
-        }
-
-        if (!$firma->marcarComoFirmado()) {
-            return ['success' => false, 'message' => 'No se pudo actualizar la firma.'];
-        }
-
-        $contrato = $firma->contrato;
-
-        return [
-            'success' => true,
-            'fecha_firma' => Yii::$app->formatter->asDatetime($firma->fecha_firma),
-            'contrato_estado' => $contrato->estado,
-            'todas_firmadas' => $contrato->estado === 'Todas las firmas recabadas',
-        ];
+        return $this->cambiarFirma((int) $id, true);
     }
 
     public function actionDesmarcarFirmado($id)
     {
-        Yii::$app->response->format = Response::FORMAT_JSON;
+        return $this->cambiarFirma((int) $id, false);
+    }
 
-        $firma = \app\models\Firma::findOne($id);
-        if (!$firma) {
+    private function cambiarFirma(int $id, bool $marcar): array
+    {
+        Yii::$app->response->format = Response::FORMAT_JSON;
+        $contratoId = Firma::find()->select('contrato_id')->where(['id' => $id])->scalar();
+        if (!$contratoId) {
             return ['success' => false, 'message' => 'Firma no encontrada.'];
         }
+        return Yii::$app->db->transaction(function () use ($id, $contratoId, $marcar) {
 
-        if (!$firma->desmarcarComoFirmado()) {
-            return ['success' => false, 'message' => 'No se pudo desmarcar la firma.'];
-        }
-
-        return [
-            'success' => true,
-            'contrato_estado' => $firma->contrato->estado,
-        ];
+            Contrato::bloquear((int) $contratoId);
+            $firma = Firma::findOne(['id' => $id, 'contrato_id' => $contratoId]);
+            if (!$firma) {
+                return ['success' => false, 'message' => 'Firma no encontrada.'];
+            }
+            if (!($marcar ? $firma->marcarComoFirmado() : $firma->desmarcarComoFirmado())) {
+                return ['success' => false, 'message' => 'No se pudo actualizar la firma.'];
+            }
+            return [
+                'success' => true,
+                'fecha_firma' => $marcar ? Yii::$app->formatter->asDatetime($firma->fecha_firma) : null,
+                'contrato_estado' => $firma->contrato->estado,
+                'todas_firmadas' => $firma->contrato->estado === Contrato::CONCLUIDO,
+            ];
+        });
     }
 
 
     public function actionAddNota($id)
     {
-        $contrato = $this->findModel($id); 
+        $contrato = $this->findModel($id);
 
         $nota = new \app\models\ContratoNota();
         $nota->contrato_id = $contrato->id;
@@ -406,5 +415,4 @@ class ContratoController extends Controller
 
         return $this->redirect(ListReturnUrl::preserve(['view', 'id' => $contrato->id]));
     }
-
 }

@@ -9,7 +9,6 @@ use app\models\User;
 
 $this->title = 'Usuarios';
 $this->params['breadcrumbs'][] = $this->title;
-$listado = Yii::$app->request->getQueryString();
 ?>
 <div class="user-index">
 
@@ -17,7 +16,7 @@ $listado = Yii::$app->request->getQueryString();
         <h1 class="m-0 contrato-titulo">Usuarios</h1>
         <div class="d-flex flex-wrap gap-2">
             <?= Html::a('Limpiar filtros', ['index'], ['class' => 'btn btn-outline-secondary']) ?>
-            <?= Html::a('+ Nuevo usuario', ['create'], ['class' => 'btn btn-success px-4']) ?>
+            <?= Html::a('+ Nuevo usuario', ListReturnUrl::fromList(['create']), ['class' => 'btn btn-success px-4']) ?>
         </div>
     </div>
 
@@ -66,7 +65,7 @@ $listado = Yii::$app->request->getQueryString();
                         if ($pending) {
                             return Html::a(
                                 '<span class="badge bg-warning text-dark">Pendiente</span>',
-                                ['reset-password', 'id' => $model->id],
+                                ListReturnUrl::fromList(['reset-password', 'registro' => $model]),
                                 ['title' => 'Restablecer contraseña']
                             );
                         }
@@ -75,13 +74,7 @@ $listado = Yii::$app->request->getQueryString();
                 ],
                 [
                     'class' => ActionColumn::className(),
-                    'urlCreator' => static function ($action, $model) use ($listado) {
-                        $route = [$action, 'id' => $model->id];
-                        if ($listado !== '' && in_array($action, ['view', 'update'], true)) {
-                            $route[ListReturnUrl::PARAM] = $listado;
-                        }
-                        return Url::to($route);
-                    },
+                    'urlCreator' => static fn($action, $model) => Url::to(ListReturnUrl::fromList([$action, 'registro' => $model])),
                     'template' => '{view} {update} {delete}',
                 ],
             ],

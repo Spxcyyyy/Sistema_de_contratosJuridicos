@@ -101,8 +101,9 @@ class SiteController extends Controller
      */
     public function actionLogin(): Response|string
     {
-        if (!Yii::$app->user->isGuest) {
-            return $this->redirect(Yii::$app->user->identity->isRecabador()
+        $identity = Yii::$app->user->identity;
+        if ($identity instanceof \app\models\User) {
+            return $this->redirect($identity->isRecabador()
                 ? ['/contrato/index']
                 : ['/site/dashboard']);
         }
@@ -110,7 +111,7 @@ class SiteController extends Controller
         $model = new LoginForm($this->security);
 
         if ($model->load($this->request->post()) && $model->login()) {
-            return $this->goBack(Yii::$app->user->identity->isRecabador()
+            return $this->goBack($model->getUser()->isRecabador()
                 ? ['/contrato/index']
                 : ['/site/dashboard']);
         }

@@ -19,7 +19,7 @@ $this->params['breadcrumbs'][] = $this->title;
     <h1><?= Html::encode($this->title) ?></h1>
 
     <p>
-        <?= Html::a('Ver contrato', ['/contrato/view', 'id' => $model->contrato_id], ['class' => 'btn btn-outline-secondary']) ?>
+        <?= Html::a('Ver contrato', ['/contrato/view', 'id' => $model->contrato_id, 'origen' => 'firma', 'vista' => $vista], ['class' => 'btn btn-outline-secondary']) ?>
     </p>
 
     <?= DetailView::widget([

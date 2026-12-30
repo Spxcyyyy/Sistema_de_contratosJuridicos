@@ -17,6 +17,9 @@ Thumbs.db
 
 # composer vendor dir
 /vendor
+/.env
+/respaldo.sql
+/respuesta_login.html
 
 # composer itself is not needed
 composer.phar

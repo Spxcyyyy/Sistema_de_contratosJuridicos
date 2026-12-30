@@ -4,16 +4,20 @@ namespace app\models;
 
 use yii\db\Query;
 
+/**
+ * @template T of Contrato
+ * @extends SoftDeleteQuery<T>
+ */
 class ContratoQuery extends SoftDeleteQuery
 {
     public function enProceso()
     {
-        return $this->andWhere(['not in', 'contratos.estado', array_merge(Contrato::ESTADOS_CONCLUIDOS, ['Cancelado'])]);
+        return $this->andWhere(['contratos.estado' => Contrato::EN_PROCESO]);
     }
 
     public function concluidos()
     {
-        return $this->andWhere(['contratos.estado' => Contrato::ESTADOS_CONCLUIDOS]);
+        return $this->andWhere(['contratos.estado' => Contrato::CONCLUIDO]);
     }
 
     public function vencidos($hoy = null)

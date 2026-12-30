@@ -30,15 +30,22 @@ class PublicRecordUrlRule extends BaseObject implements UrlRuleInterface
 
     public function createUrl($manager, $route, $params)
     {
-        if (!isset(self::ROUTES[$route]) || !isset($params['id']) || !is_scalar($params['id'])) {
+        if (!isset(self::ROUTES[$route])) {
             return false;
         }
         [$prefix, $class, $attribute, $suffix] = self::ROUTES[$route];
-        $key = $class . ':' . $params['id'];
-        if (!array_key_exists($key, $this->references)) {
-            $this->references[$key] = $class::find()->select($attribute)->where(['id' => $params['id']])->scalar();
+        if (isset($params['registro']) && $params['registro'] instanceof $class) {
+            $reference = $params['registro']->$attribute;
+            unset($params['registro']);
+        } elseif (isset($params['id']) && is_scalar($params['id'])) {
+            $key = $class . ':' . $params['id'];
+            if (!array_key_exists($key, $this->references)) {
+                $this->references[$key] = $class::find()->select($attribute)->where(['id' => $params['id']])->scalar();
+            }
+            $reference = $this->references[$key];
+        } else {
+            return false;
         }
-        $reference = $this->references[$key];
         unset($params['id']);
         $path = $prefix . '/' . ($reference ? rawurlencode($reference) : 'no-disponible') . $suffix;
         return $path . ($params ? '?' . http_build_query($params, '', '&', PHP_QUERY_RFC3986) : '');

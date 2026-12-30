@@ -27,7 +27,7 @@ $config = [
             'datetimeFormat' => 'php:d/m/Y H:i',
         ],
         'request' => [
-            'cookieValidationKey' => 'TlVmFpZSwizWzm5H-SWQwI9hK6mXhQmS',
+            'cookieValidationKey' => getenv('COOKIE_VALIDATION_KEY') ?: throw new RuntimeException('Falta configurar COOKIE_VALIDATION_KEY.'),
         ],
         'cache' => [
             'class' => \yii\caching\FileCache::class,

@@ -4,7 +4,10 @@ namespace app\models;
 
 use yii\db\ActiveRecord;
 
-/** Deletion preserves rows, business states, relations and audit history. */
+/**
+ * Deletion preserves rows, business states, relations and audit history.
+ * @property string $status_registro
+ */
 abstract class SoftDeleteRecord extends ActiveRecord
 {
     public const REGISTRO_ACTIVO = 'activo';
@@ -14,13 +17,16 @@ abstract class SoftDeleteRecord extends ActiveRecord
     {
         if ($insert && $this->hasAttribute('referencia_publica')) {
             // Generated internally; never accept a public reference from a submitted form.
-            $this->referencia_publica = bin2hex(random_bytes(12));
+            $this->setAttribute('referencia_publica', bin2hex(random_bytes(12)));
         }
         return parent::beforeSave($insert);
     }
-    public static function find()
+    /** @return SoftDeleteQuery<static> */
+    public static function find(): SoftDeleteQuery
     {
-        return new SoftDeleteQuery(static::class);
+        /** @var SoftDeleteQuery<static> $query */
+        $query = new SoftDeleteQuery(static::class);
+        return $query;
     }
 
     public static function visibilityParents(): array

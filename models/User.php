@@ -8,17 +8,27 @@ use Yii;
 use yii\behaviors\TimestampBehavior;
 use yii\web\IdentityInterface;
 
+/**
+ * @property int $id
+ * @property string $username
+ * @property string $email
+ * @property string $role
+ * @property int $status
+ * @property string $auth_key
+ * @property string $password_hash
+ * @property string $referencia_publica
+ */
 class User extends SoftDeleteRecord implements IdentityInterface
 {
-    const STATUS_INACTIVE = 0;
-    const STATUS_ACTIVE = 10;
+    public const STATUS_INACTIVE = 0;
+    public const STATUS_ACTIVE = 10;
 
-    const ROLE_ADMIN = 'admin';
-    const ROLE_JURIDICOS = 'juridicos';
-    const ROLE_RECABADOR = 'recabador';
+    public const ROLE_ADMIN = 'admin';
+    public const ROLE_JURIDICOS = 'juridicos';
+    public const ROLE_RECABADOR = 'recabador';
 
-    const SCENARIO_CREATE = 'create';
-    const SCENARIO_UPDATE = 'update';
+    public const SCENARIO_CREATE = 'create';
+    public const SCENARIO_UPDATE = 'update';
 
     public $password;
 
@@ -27,6 +37,39 @@ class User extends SoftDeleteRecord implements IdentityInterface
         return 'user';
     }
 
+    public function transactions()
+    {
+        return [self::SCENARIO_UPDATE => self::OP_UPDATE, self::SCENARIO_DEFAULT => self::OP_UPDATE];
+    }
+
+    /** La lectura bloqueante se mantiene hasta confirmar el cambio o la baja lógica. */
+    private function puedeRetirarAdministrador(): bool
+    {
+        $ids = static::getDb()->createCommand('SELECT id FROM {{%user}} WHERE role = :role AND status = :status
+             AND status_registro = :activo ORDER BY id FOR UPDATE', [':role' => self::ROLE_ADMIN, ':status' => self::STATUS_ACTIVE, ':activo' => self::REGISTRO_ACTIVO])->queryColumn();
+        if (count($ids) === 1 && (int) $ids[0] === (int) $this->id) {
+            $this->addError('role', 'Debe quedar al menos un administrador activo. Asigna otro antes de continuar.');
+            return false;
+        }
+        return true;
+    }
+
+    public function beforeSave($insert)
+    {
+        if (
+            !$insert && (($this->isAttributeChanged('role') && !$this->isAdmin())
+            || ($this->isAttributeChanged('status') && (int) $this->status !== self::STATUS_ACTIVE))
+            && !$this->puedeRetirarAdministrador()
+        ) {
+            return false;
+        }
+        return parent::beforeSave($insert);
+    }
+
+    public function beforeDelete()
+    {
+        return $this->puedeRetirarAdministrador() && parent::beforeDelete();
+    }
     protected function softDeleteRelated(): void
     {
         PasswordResetRequest::updateAll(

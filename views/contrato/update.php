@@ -10,7 +10,7 @@ $this->title = 'Editar contrato: ' . $model->codigo;
 ?>
 <div class="contrato-update">
 
-    <?= Html::a('&larr; Regresar', ListReturnUrl::url('contrato/index'), ['class' => 'btn-back']) ?>
+    <?= Html::a('&larr; Regresar', ListReturnUrl::contract($model), ['class' => 'btn-back']) ?>
 
     <h1><?= Html::encode($this->title) ?></h1>
 

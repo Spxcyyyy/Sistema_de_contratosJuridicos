@@ -1,12 +1,13 @@
 <?php
 use yii\helpers\Html;
+use app\components\ListReturnUrl;
 $compacto = $compacto ?? false;
 ?>
 <article class="actividad-item">
     <span class="actividad-dot" aria-hidden="true"></span>
     <div class="actividad-body">
         <div class="actividad-heading"><strong><?= Html::encode($model->descripcion) ?></strong><time datetime="<?= date('c', $model->created_at) ?>"><?= Html::encode(Yii::$app->formatter->asDatetime($model->created_at)) ?></time></div>
-        <p class="actividad-meta"><?= Html::encode($model->actor_nombre) ?> · <?= $model->contrato_id ? Html::a(Html::encode($model->codigo), ['/contrato/view', 'id' => $model->contrato_id]) : Html::encode($model->codigo) . ' (eliminado)' ?></p>
+        <p class="actividad-meta"><?= Html::encode($model->actor_nombre) ?> · <?= $model->contrato_id ? Html::a(Html::encode($model->codigo), ListReturnUrl::fromList(['/contrato/view', 'id' => $model->contrato_id, 'origen' => 'historial'])) : Html::encode($model->codigo) . ' (eliminado)' ?></p>
         <?php if (!$compacto): ?>
             <details class="actividad-details"><summary>Ver cambios</summary>
                 <dl class="actividad-cambios">

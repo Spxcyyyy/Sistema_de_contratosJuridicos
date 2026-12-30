@@ -4,23 +4,29 @@ namespace app\models;
 
 use yii\db\ActiveQuery;
 
+/**
+ * @template T of SoftDeleteRecord
+ * @extends ActiveQuery<T>
+ */
 class SoftDeleteQuery extends ActiveQuery
 {
-    private bool $includeDeleted = false;
+    private bool $_includeDeleted = false;
 
-    public function withDeleted()
+    public function withDeleted(): static
     {
-        $this->includeDeleted = true;
+        $this->_includeDeleted = true;
         return $this;
     }
 
     public function prepare($builder)
     {
         $query = parent::prepare($builder);
-        if (!$this->includeDeleted) {
+        if (!$this->_includeDeleted) {
             [, $alias] = $this->getTableNameAndAlias();
             $query->andWhere([$alias . '.status_registro' => SoftDeleteRecord::REGISTRO_ACTIVO]);
-            foreach ($this->modelClass::visibilityParents() as $foreignKey => $parentClass) {
+            /** @var class-string<T> $modelClass */
+            $modelClass = $this->modelClass;
+            foreach ($modelClass::visibilityParents() as $foreignKey => $parentClass) {
                 $query->andWhere([$alias . '.' . $foreignKey => $parentClass::find()->select('id')]);
             }
         }

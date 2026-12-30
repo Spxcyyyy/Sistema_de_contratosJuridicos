@@ -40,16 +40,13 @@
         }
     },
     "scripts": {
-        "cs": "./vendor/bin/phpcs",
-        "cs-fix": "./vendor/bin/phpcbf",
-        "post-install-cmd": [
-            "yii\\composer\\Installer::postInstall"
-        ],
+        "cs": "@php vendor/bin/phpcs",
+        "cs-fix": "@php vendor/bin/phpcbf",
         "post-create-project-cmd": [
-            "yii\\composer\\Installer::postCreateProject",
-            "yii\\composer\\Installer::postInstall"
+            "yii\\composer\\Installer::postCreateProject"
         ],
-        "static": "./vendor/bin/phpstan --memory-limit=-1"
+        "static": "@php vendor/bin/phpstan analyse --memory-limit=768M",
+        "test:rules": "@php tests/integration/audit_rules.php"
     },
     "extra": {
         "yii\\composer\\Installer::postCreateProject": {
@@ -59,11 +56,6 @@
                     "web/assets": "0777",
                     "yii": "0755"
                 }
-            ]
-        },
-        "yii\\composer\\Installer::postInstall": {
-            "generateCookieValidationKey": [
-                "config/web.php"
             ]
         }
     },

@@ -19,15 +19,43 @@ use app\models\ContratoNota;
  * @property int $created_at
  * @property int $updated_at
  *
- * @property Firmas[] $firmas
+ * @property string|null $fecha_vencimiento
+ * @property string|null $ubicacion_archivo
+ * @property Firma[] $firmas
  */
 class Contrato extends SoftDeleteRecord
 {
-    public const ESTADOS_CONCLUIDOS = ['Firmado', 'Todas las firmas recabadas'];
+    public const EN_PROCESO = 'En proceso de firmas';
+    public const CONCLUIDO = 'Todas las firmas recabadas';
+    public const ESTADOS = [self::EN_PROCESO, self::CONCLUIDO];
 
-    public static function find()
+    public static function estadosDisponibles(): array
     {
-        return new ContratoQuery(static::class);
+        return array_combine(self::ESTADOS, self::ESTADOS);
+    }
+
+    /** Incluye cambios de firmantes aunque no cambien el estado ni la hora del contrato. */
+    public function versionEdicion(): string
+    {
+        $firmas = [];
+        foreach ($this->firmas as $firma) {
+            $firmas[$firma->id] = $firma->getOldAttributes();
+        }
+        ksort($firmas);
+        return hash('sha256', serialize([$this->getOldAttributes(), $firmas]));
+    }
+
+    /** Primera lectura en la transacción de escritura, antes de cargar las relaciones. */
+    public static function bloquear(int $id): void
+    {
+        static::getDb()->createCommand('SELECT id FROM contratos WHERE id = :id FOR UPDATE', [':id' => $id])->queryScalar();
+    }
+    /** @return ContratoQuery<static> */
+    public static function find(): ContratoQuery
+    {
+        /** @var ContratoQuery<static> $query */
+        $query = new ContratoQuery(static::class);
+        return $query;
     }
 
     protected function softDeleteRelated(): void
@@ -47,7 +75,7 @@ class Contrato extends SoftDeleteRecord
 
     public function getAvisoVencimiento()
     {
-        if (!$this->fecha_vencimiento || in_array($this->estado, array_merge(self::ESTADOS_CONCLUIDOS, ['Cancelado']), true)) {
+        if (!$this->fecha_vencimiento || $this->estado !== self::EN_PROCESO) {
             return null;
         }
         $dias = (int) (new \DateTimeImmutable('today'))->diff(new \DateTimeImmutable($this->fecha_vencimiento))->format('%r%a');
@@ -77,12 +105,13 @@ class Contrato extends SoftDeleteRecord
         return [
             [['fecha_vencimiento'], 'default', 'value' => null],
             [['fecha_vencimiento'], 'date', 'format' => 'php:Y-m-d'],
-            [['estado'], 'default', 'value' => 'En proceso de firmas'],
+            [['estado'], 'default', 'value' => self::EN_PROCESO],
             [['costo'], 'default', 'value' => 0.00],
             [['codigo', 'encargado', 'nomenclatura', 'fecha_documento'], 'required'],
-            [['fecha_documento'], 'safe'],
-            [['costo'], 'number'],
-            [['created_at', 'updated_at'], 'integer'],
+            [['fecha_documento'], 'date', 'format' => 'php:Y-m-d'],
+            [['estado'], 'in', 'range' => self::ESTADOS, 'strict' => true],
+            [['costo'], 'number', 'min' => -9999999999.99, 'max' => 9999999999.99],
+            [['costo'], 'match', 'pattern' => '/^-?\d+(?:\.\d{1,2})?$/D', 'message' => 'Ingresa un monto con hasta dos decimales.'],
             [['codigo', 'estado'], 'string', 'max' => 50],
             [['encargado', 'nomenclatura'], 'string', 'max' => 50],
             [['encargado'], 'match', 'pattern' => '/\A(?=.*\p{L})[\p{L}\p{M} ]+\z/u',
@@ -123,14 +152,10 @@ class Contrato extends SoftDeleteRecord
     {
         $anio = date('Y');
         $ultimo = static::find()->withDeleted()
-            ->where(['like', 'codigo', "CONV-{$anio}-"])
-            ->orderBy(['id' => SORT_DESC])
-            ->one();
-        $num = 1;
-        if ($ultimo) {
-            $partes = explode('-', $ultimo->codigo);
-            $num = (int) end($partes) + 1;
-        }
+            ->where('codigo LIKE :prefijo AND codigo REGEXP :patron', [
+                ':prefijo' => "CONV-{$anio}-%", ':patron' => "^CONV-{$anio}-[0-9]+$",
+            ])->max("CAST(SUBSTRING_INDEX(codigo, '-', -1) AS UNSIGNED)");
+        $num = (int) $ultimo + 1;
         return sprintf('CONV-%s-%03d', $anio, $num);
     }
 
@@ -138,7 +163,7 @@ class Contrato extends SoftDeleteRecord
     /**
      * Gets query for [[Firmas]].
      *
-     * @return \yii\db\ActiveQuery
+     * @return \yii\db\ActiveQuery<Firma>
      */
     public function getFirmas()
     {
@@ -146,6 +171,7 @@ class Contrato extends SoftDeleteRecord
     }
 
 
+    /** @return \yii\db\ActiveQuery<ContratoNota> */
     public function getNotas()
     {
         return $this->hasMany(ContratoNota::class, ['contrato_id' => 'id'])->orderBy(['created_at' => SORT_DESC]);
@@ -159,31 +185,19 @@ class Contrato extends SoftDeleteRecord
     {
         $totalFirmas = (int) $this->getFirmas()->count();
 
-        if ($this->estado === 'Cancelado') {
-            return false;
-        }
-
         $pendientes = (int) $this->getFirmas()
             ->where(['<>', 'estado', 'firmado'])
             ->count();
 
-        if ($totalFirmas > 0 && $pendientes === 0 && !in_array($this->estado, self::ESTADOS_CONCLUIDOS, true)) {
-            $this->estado = 'Todas las firmas recabadas';
-            if (!$this->save()) {
-                throw new \RuntimeException('No se pudo validar el estado actualizado del contrato.');
-            }
-            return true;
+        $estado = $totalFirmas > 0 && $pendientes === 0 ? self::CONCLUIDO : self::EN_PROCESO;
+        if ($this->estado === $estado) {
+            return false;
         }
-
-        if (($totalFirmas === 0 || $pendientes > 0) && $this->estado === 'Todas las firmas recabadas') {
-            $this->estado = 'En proceso de firmas';
-            if (!$this->save()) {
-                throw new \RuntimeException('No se pudo validar el estado actualizado del contrato.');
-            }
-            return true;
+        $this->estado = $estado;
+        if (!$this->save()) {
+            throw new \RuntimeException('No se pudo validar el estado actualizado del contrato.');
         }
-
-        return false;
+        return true;
     }
 
     public function behaviors()
@@ -197,6 +211,4 @@ class Contrato extends SoftDeleteRecord
             ],
         ];
     }
-
-
 }
