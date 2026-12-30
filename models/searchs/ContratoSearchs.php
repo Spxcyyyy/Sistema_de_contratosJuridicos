@@ -5,6 +5,7 @@ namespace app\models\searchs;
 use yii\base\Model;
 use yii\data\ActiveDataProvider;
 use app\models\Contrato;
+use app\models\ContratoQuery;
 
 class ContratoSearchs extends Contrato
 {
@@ -18,7 +19,7 @@ class ContratoSearchs extends Contrato
     {
         return [
             [['codigo', 'encargado', 'nomenclatura', 'estado', 'fecha_documento', 'fecha_documento_desde', 'fecha_documento_hasta', 'created_at_desde', 'created_at_hasta'], 'string', 'max' => 50],
-            [['grupo'], 'in', 'range' => ['proceso', 'concluidos', 'vencidos', 'proximos', 'firmas']],
+            [['grupo'], 'in', 'range' => array_keys(ContratoQuery::GRUPOS)],
             [['id'], 'integer'],
             [['fecha_documento', 'fecha_vencimiento'], 'date', 'format' => 'php:Y-m-d'],
             [['estado'], 'in', 'range' => self::ESTADOS, 'strict' => true],

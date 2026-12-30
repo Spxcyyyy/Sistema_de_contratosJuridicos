@@ -80,10 +80,14 @@ class Contrato extends SoftDeleteRecord
         }
         $dias = (int) (new \DateTimeImmutable('today'))->diff(new \DateTimeImmutable($this->fecha_vencimiento))->format('%r%a');
         if ($dias < 0) {
-            return ['clase' => 'danger', 'texto' => 'Vencido hace ' . abs($dias) . ' día(s)'];
+            return ['clase' => 'danger', 'texto' => $dias === -1 ? 'Venció ayer' : 'Venció hace ' . abs($dias) . ' días'];
         }
         if ($dias <= 7) {
-            return ['clase' => 'warning', 'texto' => $dias === 0 ? 'Vence hoy' : 'Vence en ' . $dias . ' día(s)'];
+            return ['clase' => 'warning', 'texto' => match ($dias) {
+                0 => 'Vence hoy',
+                1 => 'Vence mañana',
+                default => "Vence en $dias días",
+            }];
         }
         return null;
     }

@@ -4,12 +4,7 @@ use yii\helpers\Html;
 
 /** @var app\models\ContratoActividad $model */
 
-$descripciones = [
-    'contrato' => ['creado' => 'Contrato creado', 'actualizado' => 'Contrato actualizado', 'eliminado' => 'Contrato eliminado'],
-    'firma' => ['creado' => 'Firmante agregado', 'actualizado' => 'Firmante actualizado', 'eliminado' => 'Firmante eliminado', 'firmado' => 'Firma recabada', 'desmarcado' => 'Firma desmarcada'],
-    'nota' => ['creado' => 'Nota agregada', 'actualizado' => 'Nota actualizada', 'eliminado' => 'Nota eliminada'],
-];
-$descripcion = $descripciones[$model->entidad][$model->accion] ?? $model->descripcion;
+$descripcion = $model->resumen;
 $sinValor = static fn($valor): bool => $valor === null || trim((string) $valor) === '';
 $mostrarValor = static function (string $campo, $valor): string {
     $texto = trim((string) $valor);

@@ -66,11 +66,19 @@ try {
     $model = new Contrato(['codigo' => 'AUD-REGLAS', 'encargado' => 'José',
         'nomenclatura' => 'Prueba', 'fecha_documento' => '2026-01-01']);
     checkAudit('create without signers', $model->save());
+    $sinFecha = Contrato::find()->where(['id' => $model->id])->resumen(date('Y-m-d'));
+    checkAudit('undated dashboard count', $sinFecha['sin-fecha'] === 1 && $sinFecha['proceso'] === 1);
     foreach ([-1, 0, 1, 7, 8] as $days) {
         $model->fecha_vencimiento = date('Y-m-d', strtotime("$days days"));
         $model->save();
         checkAudit("dashboard expiry $days", Contrato::find()->where(['id' => $model->id])->proximos()->exists() === ($days >= 0 && $days <= 7));
         checkAudit("detail expiry $days", ($model->avisoVencimiento !== null) === ($days <= 7));
+        $resumen = Contrato::find()->where(['id' => $model->id])->resumen(date('Y-m-d'));
+        checkAudit(
+            "dashboard counts $days",
+            $resumen['vencidos'] === (int) ($days < 0) && $resumen['proximos'] === (int) ($days >= 0 && $days <= 7)
+            && $resumen['sin-fecha'] === 0
+        );
     }
     $model->estado = 'Todas las firmas recabadas';
     $model->fecha_vencimiento = date('Y-m-d');
@@ -117,6 +125,8 @@ try {
     $model->refresh();
     checkAudit('reopen and clear date', $firma->fecha_firma === null && $model->estado === 'En proceso de firmas');
     $model->delete();
+    $vacio = Contrato::find()->where(['id' => $model->id])->resumen(date('Y-m-d'));
+    checkAudit('deleted contract absent from dashboard', $vacio['total'] === 0 && array_sum($vacio) === 0);
     checkAudit('deleted children hidden', !Firma::find()->where(['contrato_id' => $model->id])->exists());
     checkAudit('children retained physically', Firma::find()->withDeleted()->where(['contrato_id' => $model->id])->count() == 2);
     $activity = app\models\ContratoActividad::find()->withDeleted()->where(['contrato_id' => $model->id, 'accion' => 'eliminado']);

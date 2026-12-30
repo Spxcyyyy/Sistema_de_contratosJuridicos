@@ -58,7 +58,7 @@ for link in user_links:
     back(page(admin, link["href"]), users)
 print("PASS users: filtered list, creation, detail and edit")
 
-new = page(admin, "/panel").select_one('a[href*="/contratos/nuevo"]')["href"]
+new = page(admin, "/panel").select_one('.shortcuts a[href*="/contratos/nuevo"]')["href"]
 create = page(admin, new)
 back(create, "/panel")
 fields = {"Contrato[encargado]": "Ana", "Contrato[nomenclatura]": "Navegación",
@@ -81,6 +81,7 @@ for role, session in (("admin", admin), ("juridicos", login("juridicos")), ("rec
     view = row.select_one("a[href]")["href"]
     back(page(session, view), contracts)
     if role == "recabador":
+        assert session.get(base + "/panel", timeout=15).status_code == 403
         back(page(session, contract + "?origen=panel"), "/contratos")
         assert session.get(base + "/firmas", timeout=15).status_code == 403
         detail = page(session, view)
@@ -96,7 +97,28 @@ for role, session in (("admin", admin), ("juridicos", login("juridicos")), ("rec
     destination(preview.select_one(".contrato-reporte form a")["href"], contracts)
     _, invalid = submit(session, preview, preview.select_one(".contrato-reporte form")["action"], {"alcance": "todos"})
     back(invalid, contracts)
-    back(page(session, page(session, "/panel").select_one(".deadline-item")["href"]), "/panel")
+    panel = page(session, "/panel")
+    back(page(session, panel.select_one(".deadline-item")["href"]), "/panel")
+    assert len(panel.select(".recent-event")) == 5
+    back(page(session, panel.select_one(".recent-event")["href"]), "/panel")
+    report = panel.select_one('.shortcuts a[href*="/contratos/reportes"]')["href"]
+    back(page(session, report), "/panel")
+    assert [n.get_text(strip=True) for n in panel.select(".deadline-count")] == ["15", "7", "8"]
+    assert panel.select_one('.deadline-filters [aria-pressed="true"]')["value"] == "todos"
+    for group, expected in (("vencidos", {code} | {f"CARGA-{i}" for i in range(1, 7)}),
+                            ("proximos", {f"CARGA-{i}" for i in range(7, 15)})):
+        selector = f'.deadline-group[data-grupo="{group}"]:not([hidden])'
+        assert len(panel.select(selector + " .deadline-item:not([hidden])")) == 3
+        complete = page(session, panel.select_one(selector + " .deadline-more")["href"])
+        assert {c.get_text(strip=True) for c in complete.select("#contratos-grid .contrato-codigo")} == expected
+        target = "/panel?prioridad=" + group
+        filtered = page(session, target)
+        assert len(filtered.select(".deadline-group:not([hidden])")) == 1
+        rows = filtered.select(selector + " .deadline-item:not([hidden])")
+        assert len(rows) == 5
+        back(page(session, rows[-1]["href"]), target)
+        back(page(session, filtered.select_one('.shortcuts a[href*="/contratos/nuevo"]')["href"]), target)
+    assert page(session, "/panel?prioridad=otra").select_one('[value="todos"][aria-pressed="true"]')
     back(page(session, page(session, history).select_one(".actividad-meta a")["href"]), history)
     print("PASS", role, "contracts, forms, report selection, validation, dashboard and history")
 

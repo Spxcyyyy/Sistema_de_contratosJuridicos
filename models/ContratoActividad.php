@@ -4,6 +4,7 @@ namespace app\models;
 
 /**
  * @property int|null $contrato_id
+ * @property-read Contrato|null $contrato
  * @property string $codigo
  * @property int|null $actor_id
  * @property string $actor_nombre
@@ -23,6 +24,21 @@ class ContratoActividad extends SoftDeleteRecord
     public static function tableName()
     {
         return 'contrato_actividad';
+    }
+
+    public function getContrato()
+    {
+        return $this->hasOne(Contrato::class, ['id' => 'contrato_id']);
+    }
+
+    public function getResumen(): string
+    {
+        $descripciones = [
+            'contrato' => ['creado' => 'Contrato creado', 'actualizado' => 'Contrato actualizado', 'eliminado' => 'Contrato eliminado'],
+            'firma' => ['creado' => 'Firmante agregado', 'actualizado' => 'Firmante actualizado', 'eliminado' => 'Firmante eliminado', 'firmado' => 'Firma recabada', 'desmarcado' => 'Firma desmarcada'],
+            'nota' => ['creado' => 'Nota agregada', 'actualizado' => 'Nota actualizada', 'eliminado' => 'Nota eliminada'],
+        ];
+        return $descripciones[$this->entidad][$this->accion] ?? $this->getDescripcion();
     }
 
     public function rules()

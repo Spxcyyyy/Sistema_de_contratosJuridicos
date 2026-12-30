@@ -27,6 +27,47 @@ with sync_playwright() as engine:
     first.fill("#loginform-password", os.environ["AUDIT_PASSWORD"])
     first.locator("button[type=submit]").first.click()
     first.wait_for_url("**/panel")
+    first.evaluate("window.originalPanel = document.querySelector('.priorities')")
+    for width in (1440, 1024, 768, 390, 320):
+        first.set_viewport_size({"width": width, "height": 900})
+        assert first.evaluate("document.documentElement.scrollWidth <= innerWidth"), width
+        expect(first.locator(".panel-metric")).to_have_count(4)
+        expect(first.locator(".distribution-chart svg")).to_be_visible()
+        expect(first.locator(".recent-event")).to_have_count(5)
+        assert first.locator(".panel-metric").first.evaluate("a => a.offsetWidth > 0 && a.scrollWidth <= a.clientWidth")
+        for group in ("vencidos", "proximos", "todos"):
+            button = first.locator(f'.deadline-filters [value="{group}"]')
+            button.press("Space")
+            expect(button).to_be_focused()
+            expect(button).to_have_attribute("aria-pressed", "true")
+            expect(first.locator(".deadline-filters [aria-pressed=true]")).to_have_count(1)
+            for key in ("vencidos", "proximos"):
+                count = 3 if group == "todos" else 5 if group == key else 0
+                expect(first.locator(f'[data-grupo="{key}"] .deadline-item:visible')).to_have_count(count)
+            expect(first.locator(".undated")).to_be_visible()
+            assert first.evaluate("window.originalPanel === document.querySelector('.priorities')")
+            assert first.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, group)
+    expect(first.locator(".upcoming .deadline-status").first).to_have_text("Vence hoy")
+    expect(first.locator(".upcoming .deadline-status").nth(1)).to_have_text("Vence mañana")
+    first.locator(".deadline-filters .upcoming").click()
+    first.locator(".deadline-item:visible").last.click()
+    first.locator(".contrato-view .btn-back").click()
+    same_location(first, "/panel?prioridad=proximos")
+    expect(first.locator(".deadline-filters .upcoming")).to_have_attribute("aria-pressed", "true")
+    expect(first.locator(".upcoming .deadline-item:visible")).to_have_count(5)
+    first.locator('.deadline-filters [value="todos"]').click()
+    same_location(first, "/panel")
+    print("PASS Chrome: local deadline filters, counts, keyboard and contract return")
+    expect(first.locator('.dashboard a[href*="/contratos/nuevo"]')).to_have_count(1)
+    expect(first.locator('.shortcuts a[href*="/contratos/nuevo"]')).to_be_visible()
+    first.locator(".panel-metric").first.focus()
+    first.keyboard.press("Tab")
+    expect(first.locator(".panel-metric").nth(1)).to_be_focused()
+    first.locator(".recent-event").first.click()
+    first.locator(".contrato-view .btn-back").click()
+    first.wait_for_url("**/panel")
+    first.set_viewport_size({"width": 1280, "height": 900})
+    print("PASS Chrome: responsive dashboard, keyboard navigation and return to recent activity")
     grid = base + "/firmas?FirmaSearchs%5BcodigoContrato%5D=CARGA-1&sort=nombre&pagina=2"
     tabs = []
     for index, tab in enumerate([first, context.new_page()]):

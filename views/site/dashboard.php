@@ -1,46 +1,138 @@
 <?php
-use yii\helpers\Html;
-use app\components\AccessPolicy;
 
-$this->title = 'Inicio · Seguimiento de contratos';
-$this->registerCssFile('@web/css/seguimiento.css');
+use app\components\AccessPolicy;
+use yii\helpers\Html;
+use yii\helpers\Url;
+
+/** @var yii\web\View $this */
+/** @var array<string, int> $stats */
+/** @var string $hoy */
+/** @var array<string, app\models\Contrato[]> $vencimientos */
+/** @var string $prioridad */
+/** @var app\models\ContratoActividad[] $actividad */
+
+$this->title = 'Inicio · Panel de seguimiento';
+$this->registerCssFile('@web/css/panel.css');
+$this->registerJsFile('@web/js/prioridades.js');
+$formato = Yii::$app->formatter;
+$icono = static fn(string $nombre): string => '<svg class="panel-icon" aria-hidden="true" focusable="false"><use href="'
+    . Html::encode(Url::to('@web/images/panel.svg') . '#' . $nombre) . '"/></svg>';
+$listado = static fn(string $grupo): array => $grupo === 'total'
+    ? ['/contrato/index'] : ['/contrato/index', 'ContratoSearchs' => ['grupo' => $grupo]];
+$origen = ['origen' => 'panel'];
+if ($prioridad !== 'todos') {
+    $origen['prioridad'] = $prioridad;
+}
 $tarjetas = [
-    'total' => ['Todos los contratos', 'Expedientes registrados', 'neutral'],
-    'proceso' => ['En proceso', 'Contratos por concluir', 'info'],
-    'firmas' => ['Firmas pendientes', 'En contratos en proceso', 'warning'],
-    'concluidos' => ['Concluidos', 'Documentos firmados', 'success'],
-    'vencidos' => ['Vencidos', 'Requieren atención', 'danger'],
-    'proximos' => ['Por vencer', 'Hoy y próximos 7 días', 'warning'],
+    'total' => ['Contratos registrados', 'folder'],
+    'proceso' => ['En proceso de firmas', 'clock'],
+    'concluidos' => ['Concluidos', 'check'],
+    'firmas' => ['Firmas pendientes', 'pen'],
 ];
+$accesos = [
+    'contrato/create' => ['Nuevo contrato', 'add', $origen],
+    'contrato/index' => ['Consultar contratos', 'folder', []],
+    'firma/index' => ['Consultar firmas', 'pen', []],
+    'contrato/reporte' => ['Generar reporte', 'report', $origen],
+    'contrato/actividad' => ['Historial de actividad', 'history', []],
+];
+$porcentaje = $stats['total'] ? 100 * $stats['proceso'] / $stats['total'] : 0;
+$proporcion = static function (int $cantidad) use ($stats, $formato): string {
+    $fraccion = $cantidad / $stats['total'];
+    return match (true) {
+        $fraccion > 0 && $fraccion < 0.001 => '< ' . $formato->asPercent(0.001, 1),
+        $fraccion < 1 && $fraccion > 0.999 => '> ' . $formato->asPercent(0.999, 1),
+        default => $formato->asPercent($fraccion, 1),
+    };
+};
 ?>
-<div class="seguimiento">
-    <div class="seguimiento-heading">
-        <div><span class="seguimiento-eyebrow">CONTROL DE CONTRATOS</span><h1>Tu resumen de hoy</h1><p class="text-muted mb-0"><?= Html::encode(Yii::$app->formatter->asDate(time(), 'long')) ?> · Pendientes y vencimientos.</p></div>
-        <?php if (AccessPolicy::allows('contrato/create')): ?>
-            <?= Html::a('+ Nuevo contrato', ['/contrato/create', 'origen' => 'panel'], ['class' => 'btn btn-success']) ?>
-        <?php endif; ?>
-    </div>
-    <div class="dashboard-stats">
-        <?php foreach ($tarjetas as $grupo => [$titulo, $descripcion, $color]): ?>
-            <a class="dashboard-stat stat-<?= $color ?>" href="<?= \yii\helpers\Url::to(['/contrato/index', 'ContratoSearchs' => $grupo === 'total' ? [] : ['grupo' => $grupo]]) ?>">
-                <span><?= Html::encode($titulo) ?></span><strong><?= (int) $stats[$grupo] ?></strong><small><?= Html::encode($descripcion) ?> <span aria-hidden="true">→</span></small>
+<div class="dashboard">
+    <header class="panel-header">
+        <h1>Panel de seguimiento</h1>
+        <time datetime="<?= $hoy ?>"><?= $icono('calendar') ?><?= Html::encode(ucfirst($formato->asDate($hoy, 'full'))) ?></time>
+    </header>
+
+    <section class="panel-metrics" aria-label="Resumen de contratos y firmas">
+        <?php foreach ($tarjetas as $grupo => [$titulo, $simbolo]): ?>
+            <a class="panel-metric" href="<?= Html::encode(Url::to($listado($grupo))) ?>">
+                <span class="metric-icon"><?= $icono($simbolo) ?></span>
+                <span class="metric-label"><?= $titulo ?></span>
+                <span class="metric-value">
+                    <strong><?= $formato->asInteger($stats[$grupo]) ?></strong>
+                    <?php if ($grupo === 'firmas' && $stats['firmas']): ?>
+                        <small>en <?= $formato->asInteger($stats['contratosConFirmas']) ?> <?= $stats['contratosConFirmas'] === 1 ? 'contrato' : 'contratos' ?></small>
+                    <?php endif; ?>
+                </span>
+                <?= $icono('arrow') ?>
             </a>
         <?php endforeach; ?>
-    </div>
-    <div class="dashboard-columns">
-        <?php foreach (['vencidos' => ['Vencidos', $vencidos], 'proximos' => ['Próximos vencimientos', $proximos]] as $grupo => [$titulo, $contratos]): ?>
-            <section class="seguimiento-panel">
-                <div class="seguimiento-panel-heading"><h2><?= $titulo ?></h2><?= Html::a('Ver todos →', ['/contrato/index', 'ContratoSearchs' => ['grupo' => $grupo]]) ?></div>
-                <?php if (!$contratos): ?><p class="seguimiento-empty">No hay contratos en este grupo.</p><?php endif; ?>
-                <?php foreach ($contratos as $contrato): ?>
-                    <?php $aviso = $contrato->avisoVencimiento; ?>
-                    <a class="deadline-item" href="<?= Html::encode(\yii\helpers\Url::to(['/contrato/view', 'registro' => $contrato, 'origen' => 'panel'])) ?>">
-                        <div><strong><?= Html::encode($contrato->codigo) ?></strong><span><?= Html::encode($contrato->nomenclatura) ?></span><small><?= Html::encode($contrato->encargado) ?></small></div>
-                        <div class="deadline-date"><span class="badge text-bg-<?= $aviso['clase'] ?>"><?= Html::encode($aviso['texto']) ?></span><small><?= Html::encode(Yii::$app->formatter->asDate($contrato->fecha_vencimiento)) ?></small></div>
+    </section>
+
+    <div class="panel-grid">
+        <?= $this->render('_prioridades', compact('stats', 'hoy', 'vencimientos', 'prioridad', 'icono', 'listado', 'origen')) ?>
+
+        <section class="panel-box distribution" aria-labelledby="distribucion">
+            <h2 id="distribucion">Distribución de contratos</h2>
+            <?php if ($stats['total']): ?>
+                <div class="distribution-body">
+                    <div class="distribution-chart" aria-hidden="true">
+                        <svg viewBox="0 0 120 120" fill="none" stroke-width="16">
+                            <circle cx="60" cy="60" r="50" stroke="var(--completed)"/>
+                            <circle cx="60" cy="60" r="50" stroke="var(--pending)" transform="rotate(-90 60 60)"
+                                pathLength="100" stroke-dasharray="<?= round($porcentaje, 5) ?> 100"/>
+                        </svg>
+                        <strong class="<?= $stats['total'] >= 100000 ? 'long-count' : '' ?>"><?= $formato->asInteger($stats['total']) ?></strong>
+                        <span>Total</span>
+                    </div>
+                    <div class="distribution-key">
+                        <?php foreach (['proceso' => 'En proceso', 'concluidos' => 'Concluidos'] as $grupo => $nombre): ?>
+                            <a class="key-<?= $grupo ?>" href="<?= Html::encode(Url::to($listado($grupo))) ?>">
+                                <span><?= $nombre ?></span>
+                                <strong><?= $formato->asInteger($stats[$grupo]) ?></strong>
+                                <span><?= Html::encode($proporcion($stats[$grupo])) ?></span>
+                            </a>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php else: ?>
+                <p class="panel-empty">La distribución aparecerá al registrar el primer contrato.</p>
+            <?php endif; ?>
+        </section>
+
+        <?php if (AccessPolicy::allows('contrato/actividad')): ?>
+            <section class="panel-box recent" aria-labelledby="actividad">
+                <div class="box-heading">
+                    <h2 id="actividad">Actividad reciente</h2>
+                    <?= Html::a('Ver historial ' . $icono('arrow'), ['/contrato/actividad']) ?>
+                </div>
+                <?php if (!$actividad): ?>
+                    <p class="panel-empty">Todavía no hay movimientos registrados.</p>
+                <?php endif; ?>
+                <?php foreach ($actividad as $evento): ?>
+                    <?php if (!$evento->contrato) { continue; } ?>
+                    <a class="recent-event" href="<?= Html::encode(Url::to(['/contrato/view', 'registro' => $evento->contrato] + $origen)) ?>">
+                        <span class="event-icon"><?= $icono(match ($evento->entidad) {
+                            'firma' => 'pen', 'nota' => 'add', default => 'folder',
+                        }) ?></span>
+                        <span>
+                            <strong><?= Html::encode($evento->resumen) ?></strong>
+                            <span><?= Html::encode($evento->contrato->codigo) ?> · <?= Html::encode($evento->actor_nombre) ?></span>
+                        </span>
+                        <time datetime="<?= date('c', $evento->created_at) ?>">
+                            <?= Html::encode($formato->asDatetime($evento->created_at, 'd MMM y, HH:mm')) ?>
+                        </time>
                     </a>
                 <?php endforeach; ?>
             </section>
-        <?php endforeach; ?>
+        <?php endif; ?>
+
+        <nav class="panel-box shortcuts" aria-labelledby="accesos">
+            <h2 id="accesos">Accesos rápidos</h2>
+            <?php foreach ($accesos as $ruta => [$texto, $simbolo, $parametros]): ?>
+                <?php if (AccessPolicy::allows($ruta)): ?>
+                    <?= Html::a($icono($simbolo) . $texto . $icono('right'), ['/' . $ruta] + $parametros) ?>
+                <?php endif; ?>
+            <?php endforeach; ?>
+        </nav>
     </div>
-    <p class="text-muted small mt-3">Los avisos se actualizan al abrir el panel. Solo los contratos en proceso de firmas generan alertas.</p>
 </div>

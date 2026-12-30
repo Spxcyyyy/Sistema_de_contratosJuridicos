@@ -15,4 +15,4 @@ Antes de aplicar la migración de estados, `run.py` crea contratos sintéticos c
 
 `functional/navigation.py` comprueba los destinos de Regresar y Cancelar con los tres roles. Usa dos referencias de firma de un mismo contrato, comprueba el regreso tras agregar notas, marcar y desmarcar, cambiar la página del historial y recargar. También prueba el retorno a los listados filtrados, al panel y al historial general.
 
-Con Chrome instalado y el paquete Python `playwright`, `python tests/run.py --browser` añade dos pestañas reales y comprueba la selección de reportes en el navegador.
+Con Chrome instalado y el paquete Python `playwright`, `python tests/run.py --browser` comprueba Inicio a 320, 390, 768, 1024 y 1440 píxeles, el acceso por teclado y el regreso desde la actividad reciente. Prueba que **Todos**, **Vencidos** y **Por vencer** cambien sin recargar, respeten los límites de tres y cinco filas y conserven el filtro al volver de un expediente. También añade dos pestañas reales y comprueba la selección de reportes en el navegador.

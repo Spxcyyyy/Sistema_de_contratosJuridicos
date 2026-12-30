@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace app\controllers;
 
 use Yii;
+use app\components\AccessPolicy;
+use app\components\ListReturnUrl;
 use app\models\Contrato;
+use app\models\ContratoActividad;
+use app\models\Firma;
 use app\models\LoginForm;
 use yii\filters\AccessControl;
 use yii\filters\VerbFilter;
@@ -79,18 +83,31 @@ class SiteController extends Controller
      */
     public function actionDashboard(): string
     {
+        $hoy = date('Y-m-d');
+        $stats = Contrato::find()->resumen($hoy);
+        /** @var array{firmas: int|string, contratosConFirmas: int|string} $firmas */
+        $firmas = Firma::find()->select([
+            'firmas' => 'COUNT(*)',
+            'contratosConFirmas' => 'COUNT(DISTINCT contrato_id)',
+        ])->where(['estado' => 'pendiente'])
+            ->andWhere(['contrato_id' => Contrato::find()->select('id')->enProceso()])
+            ->asArray()->one();
+
+        $orden = ['fecha_vencimiento' => SORT_ASC, 'id' => SORT_ASC];
+        $vencimientos = [
+            'vencidos' => Contrato::find()->vencidos($hoy)->orderBy($orden)->limit(5)->all(),
+            'proximos' => Contrato::find()->proximos($hoy)->orderBy($orden)->limit(5)->all(),
+        ];
+        $actividad = AccessPolicy::allows('contrato/actividad') ? ContratoActividad::find()
+            ->select(['id', 'entidad', 'accion', 'actor_nombre', 'created_at', 'contrato_id'])
+            ->with('contrato')->orderBy(['created_at' => SORT_DESC, 'id' => SORT_DESC])->limit(5)->all() : [];
+
         return $this->render('dashboard', [
-            'stats' => [
-                'total' => Contrato::find()->count(),
-                'proceso' => Contrato::find()->enProceso()->count(),
-                'concluidos' => Contrato::find()->concluidos()->count(),
-                'firmas' => \app\models\Firma::find()->where(['estado' => 'pendiente'])
-                    ->andWhere(['contrato_id' => Contrato::find()->select('id')->enProceso()])->count(),
-                'vencidos' => Contrato::find()->vencidos()->count(),
-                'proximos' => Contrato::find()->proximos()->count(),
-            ],
-            'vencidos' => Contrato::find()->vencidos()->orderBy(['fecha_vencimiento' => SORT_ASC, 'id' => SORT_ASC])->limit(5)->all(),
-            'proximos' => Contrato::find()->proximos()->orderBy(['fecha_vencimiento' => SORT_ASC, 'id' => SORT_ASC])->limit(5)->all(),
+            'hoy' => $hoy,
+            'stats' => $stats + array_map('intval', $firmas),
+            'vencimientos' => $vencimientos,
+            'prioridad' => ListReturnUrl::priority(),
+            'actividad' => $actividad,
         ]);
     }
 

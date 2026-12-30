@@ -7,10 +7,11 @@ use app\components\ListReturnUrl;
 $this->title = 'Generar reporte';
 $this->registerCssFile('@web/css/contrato.css');
 $porSeleccion = $reporte->alcance === 'seleccion';
-$volver = ListReturnUrl::url('contrato/index');
+$desdePanel = !$porSeleccion && Yii::$app->request->get('origen') === 'panel';
+$volver = $desdePanel ? ListReturnUrl::contract() : ListReturnUrl::url('contrato/index');
 ?>
 <div class="contrato-reporte">
-    <?= Html::a('&larr; Regresar a contratos', $volver, ['class' => 'btn-back']) ?>
+    <?= Html::a($desdePanel ? '&larr; Regresar a Inicio' : '&larr; Regresar a contratos', $volver, ['class' => 'btn-back']) ?>
     <h1 class="contrato-titulo mb-4">Generar reporte</h1>
     <div class="form-card">
         <?php $form = ActiveForm::begin(['method' => 'post', 'action' => ListReturnUrl::preserve(['reporte'])]); ?>

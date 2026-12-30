@@ -55,14 +55,24 @@ final class ListReturnUrl
                 $route[$key] = $value;
             }
         }
+        if (($route['origen'] ?? null) === 'panel' && self::priority() !== 'todos') {
+            $route['prioridad'] = self::priority();
+        }
         return $route;
+    }
+
+    public static function priority(): string
+    {
+        $value = Yii::$app->request->get('prioridad');
+        return in_array($value, ['vencidos', 'proximos'], true) ? $value : 'todos';
     }
 
     public static function contract(?Contrato $contract = null): string
     {
         $origin = Yii::$app->request->get('origen');
         if ($origin === 'panel' && AccessPolicy::allows('site/dashboard')) {
-            return Url::to(['/site/dashboard']);
+            $priority = self::priority();
+            return Url::to(['/site/dashboard', 'prioridad' => $priority === 'todos' ? null : $priority]);
         }
         if ($origin === 'historial' && AccessPolicy::allows('contrato/actividad')) {
             return self::url('contrato/actividad');

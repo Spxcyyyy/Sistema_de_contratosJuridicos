@@ -84,6 +84,21 @@ def signer_names(session):
 
 
 check("new signer visible", "Ana" in signer_names(a))
+panel = form(a, "/panel")
+check("dashboard totals and individual pending signatures",
+      [node.get_text(strip=True) for node in panel.select(".panel-metric strong")] == ["3", "2", "1", "3"]
+      and panel.select_one(".panel-metric small").get_text(strip=True) == "en 2 contratos")
+check("dashboard distribution", [node.get_text(strip=True) for node in panel.select(".distribution-key strong")] == ["2", "1"])
+undated = form(a, panel.select_one(".undated")["href"])
+check("dashboard undated filter excludes completed records",
+      {node.get_text(strip=True) for node in undated.select("#contratos-grid .contrato-codigo")} == {code, other_path.split("/")[-1]})
+check("dashboard empty deadlines", len(panel.select(".deadline-group .panel-empty")) == 2
+      and [n.get_text(strip=True) for n in panel.select(".deadline-count")] == ["0", "0", "0"]
+      and not panel.select(".deadline-item, .deadline-more"))
+empty = form(a, "/panel?prioridad=proximos")
+check("dashboard empty filter keeps undated notice", empty.select_one(".undated") is not None
+      and empty.select_one(".deadline-group.overdue[hidden]") is not None
+      and empty.select_one(".deadline-group.upcoming:not([hidden]) .panel-empty") is not None)
 listing = form(a, "/firmas")
 links = []
 for tr in listing.select("tbody tr"):
@@ -98,6 +113,7 @@ conflict = submit(b, edit, old, {**data, "Contrato[costo]": "12.50"})
 check("stale edit reports conflict", urlsplit(conflict.headers.get("Location", "")).path == edit
       and "No se guardaron tus cambios" in form(b, edit).get_text())
 check("stale edit preserves other user's signer", "Ana" in signer_names(b))
+data["Contrato[fecha_vencimiento]"] = "2026-01-11"
 check("explicit removal from current form", submit(a, edit, form(a, edit), data).is_redirect
       and signer_names(a) == ["José"])
 for label in ("mark", "unmark"):
@@ -111,6 +127,11 @@ for label in ("mark", "unmark"):
         filtered = form(a, "/contratos?" + urlencode({"ContratoSearchs[estado]": expected}))
         check(label + " matches state filter",
               code in [cell.get_text(strip=True) for cell in filtered.select("#contratos-grid .contrato-codigo")])
+        panel = form(a, "/panel")
+        expected_count = 0 if label == "mark" else 1
+        check(label + " updates overdue group and count",
+              len(panel.select(".overdue .deadline-item")) == expected_count
+              and panel.select_one(".deadline-filters .overdue .deadline-count").get_text(strip=True) == str(expected_count))
 report = "/contratos/reportes"
 page = form(a, report)
 listing = form(a, "/contratos?" + urlencode({"ContratoSearchs[codigo]": code}))
@@ -134,5 +155,10 @@ check("delete contract", submit(a, detail + "/eliminar", form(a, detail), {}).is
 check("deleted contract hidden", a.get(base + detail, timeout=15).status_code == 404)
 if other_path.startswith("/contratos/CONV-") and other_path != detail:
     check("cleanup second contract", submit(b, other_path + "/eliminar", form(b, other_path), {}).is_redirect)
+panel = form(a, "/panel")
+check("dashboard hides deleted history and pending signatures",
+      not panel.select(".recent-event, .undated, .deadline-item")
+      and panel.select_one(".deadline-count").get_text(strip=True) == "0"
+      and panel.select(".panel-metric strong")[-1].get_text(strip=True) == "0")
 print(f"{sum(results)}/{len(results)} passed")
 sys.exit(not all(results))
